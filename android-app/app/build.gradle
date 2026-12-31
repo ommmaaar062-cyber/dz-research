@@ -10,8 +10,8 @@ android {
         applicationId 'com.ommmaaar.dzresearch'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.3.1'
+        versionCode 2
+        versionName '1.4.0'
     }
 
     buildTypes {
@@ -29,8 +29,4 @@ android {
     }
 }
 
-dependencies {
-    // WebViewAssetLoader: serve bundled web app from an https origin so
-    // ES modules / dynamic import() work inside the APK (file:// blocks them).
-    implementation 'androidx.webkit:webkit:1.9.0'
-}
+// No AndroidX dependency: plain WebView loading the live app.
