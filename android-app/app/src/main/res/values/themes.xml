@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DzResearch" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0b3d5c</item>
+        <item name="android:statusBarColor">#0b3d5c</item>
+        <item name="android:navigationBarColor">#0b3d5c</item>
+        <item name="android:colorAccent">#c9a227</item>
+    </style>
+</resources>

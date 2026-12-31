@@ -222,7 +222,15 @@ export async function exportPdf(r, fmt={}){
     ctx.font='24px Arial'; ctx.textAlign='center'; ctx.fillText(String(pi+1),W/2,H-60);
     pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,W,H);
   });
-  pdf.save(`${safeName(r.analysis.title)}.pdf`);
+  download(pdf.output('blob'),`${safeName(r.analysis.title)}.pdf`);
 }
 function safeName(s){return (s||'بحث').replace(/[\\/:*?"<>|]/g,'').slice(0,60)||'بحث';}
-function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function download(blob,name){
+  // داخل تطبيق أندرويد: الحفظ في التنزيلات عبر الجسر الأصلي (blob لا يعمل في WebView)
+  if(window.DzAndroid&&window.DzAndroid.saveFile){
+    const r=new FileReader();
+    r.onload=()=>window.DzAndroid.saveFile(name,String(r.result).split(',')[1]);
+    r.readAsDataURL(blob); return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}

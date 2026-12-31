@@ -76,3 +76,7 @@ img,svg{max-width:100%}
   @page{size:A4;margin:0}
 }
 .a4-footnotes::before{content:'';position:absolute;top:0;inset-inline-start:0;width:35%;border-top:1.5px solid #333}
+a.primary{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.apk-btn{margin-inline-start:10px;background:#c9a227;border-color:#c9a227;color:#10233a}
+footer a{color:inherit;font-weight:700}
+a.big{font-size:17px;padding:13px 22px;font-weight:700;border-radius:8px;border:1px solid}

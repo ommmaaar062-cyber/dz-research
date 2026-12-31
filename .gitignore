@@ -1,2 +1,6 @@
 node_modules
 dist
+android-app/app/src/main/assets/www/
+android-app/app/build/
+android-app/local.properties
+dz-research.apk

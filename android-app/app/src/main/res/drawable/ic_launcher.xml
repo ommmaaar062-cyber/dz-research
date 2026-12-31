@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DZ RESEARCH mark: navy rounded square, white D, gold magnifier -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#0b3d5c"
+        android:pathData="M16,2 L48,2 A14,14 0 0 1 62,16 L62,48 A14,14 0 0 1 48,62 L16,62 A14,14 0 0 1 2,48 L2,16 A14,14 0 0 1 16,2 Z" />
+    <path android:strokeColor="#ffffff" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M18,14 L32,14 A14,14 0 0 1 32,42 L18,42 Z" />
+    <path android:strokeColor="#c9a227" android:strokeWidth="4"
+        android:pathData="M34,20 A10,10 0 1 0 34.01,20 Z" />
+    <path android:strokeColor="#c9a227" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M36,42 L48,54" />
+</vector>

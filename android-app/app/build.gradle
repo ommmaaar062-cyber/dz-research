@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ommmaaar.dzresearch'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ommmaaar.dzresearch'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.3.1'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            // Debug-signed APK: installable directly on any Android phone.
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // WebViewAssetLoader: serve bundled web app from an https origin so
+    // ES modules / dynamic import() work inside the APK (file:// blocks them).
+    implementation 'androidx.webkit:webkit:1.9.0'
+}

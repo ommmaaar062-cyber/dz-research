@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.3.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
+    <footer>DZ RESEARCH v1.3.2 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.3.1-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -86,7 +86,8 @@ function Home({go,count}){
     <div className="hero"><Logo s={84}/><h1>DZ RESEARCH</h1>
       <p className="slogan">أنجز بحثك الجامعي باحترافية</p>
       <p>اكتب موضوع البحث فقط، وستقترح المنصة عنوانًا أكاديميًا وإشكالية وفرضيات وخطة مباحث ومطالب، ثم تولّد بحثًا منظمًا بمراجع حقيقية وتهميش أسفل الصفحات، قابلًا للتحرير والتصدير Word وPDF.</p>
-      <button className="primary big" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث جديد</button></div>
+      <button className="primary big" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث جديد</button>
+      <a className="primary big apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.3.1-android/dz-research.apk"><Icon d={I.down}/> تحميل تطبيق أندرويد</a></div>
     <div className="grid">{cards.map(([v,t,d,ic])=>(
       <button key={v} className="card" onClick={()=>go(v)}><span className="tile"><Icon d={ic} s={26}/></span><b>{t}</b><small>{d}</small></button>))}</div>
     <div className="notice">تنبيه أكاديمي: المحتوى المولّد مسودة منظمة للمراجعة والتطوير، والمراجع الحقيقية تُجلب من Crossref وOpenAlex مع شارة التحقق. لا تُخترع أرقام صفحات أبدًا.</div>
@@ -202,7 +203,7 @@ function RefList({refs,style,onRemove}){
 function Mine({researches,setResearches,open,notify}){
   const importRef=useRef();
   const backup=()=>{const blob=new Blob([JSON.stringify(researches,null,2)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dz-research-backup.json';a.click();};
+    if(window.DzAndroid&&window.DzAndroid.saveFile){const r=new FileReader();r.onload=()=>window.DzAndroid.saveFile('dz-research-backup.json',String(r.result).split(',')[1]);r.readAsDataURL(blob);return;} const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dz-research-backup.json';a.click();};
   const restore=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const data=JSON.parse(t);
     if(Array.isArray(data)){setResearches(data);notify('تم استيراد النسخة الاحتياطية');}}catch(err){notify('ملف غير صالح');}});};
   return(<section className="panel"><h2>بحوثي السابقة</h2>
