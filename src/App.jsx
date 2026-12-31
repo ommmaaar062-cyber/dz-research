@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.5.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.4.0-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v1.5.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -87,7 +87,7 @@ function Home({go,count}){
       <p className="slogan">أنجز بحثك الجامعي باحترافية</p>
       <p>اكتب موضوع البحث فقط، وستقترح المنصة عنوانًا أكاديميًا وإشكالية وفرضيات وخطة مباحث ومطالب، ثم تولّد بحثًا منظمًا بمراجع حقيقية وتهميش أسفل الصفحات، قابلًا للتحرير والتصدير Word وPDF.</p>
       <button className="primary big" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث جديد</button>
-      <a className="primary big apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.4.0-android/dz-research.apk"><Icon d={I.down}/> تحميل تطبيق أندرويد</a></div>
+      <a className="primary big apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.down}/> تحميل تطبيق أندرويد</a></div>
     <div className="grid">{cards.map(([v,t,d,ic])=>(
       <button key={v} className="card" onClick={()=>go(v)}><span className="tile"><Icon d={ic} s={26}/></span><b>{t}</b><small>{d}</small></button>))}</div>
     <div className="notice">تنبيه أكاديمي: المحتوى المولّد مسودة منظمة للمراجعة والتطوير، والمراجع الحقيقية تُجلب من Crossref وOpenAlex مع شارة التحقق. لا تُخترع أرقام صفحات أبدًا.</div>
