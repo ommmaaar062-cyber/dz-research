@@ -15,7 +15,14 @@
 <script type="module" src="/src/main.jsx"></script>
 <script>
 if('serviceWorker' in navigator && !location.hostname.includes('appassets')){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  let refreshing=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    const last=+sessionStorage.getItem('dzr-sw-reloaded')||0;
+    if(refreshing||Date.now()-last<15000)return;
+    refreshing=true;sessionStorage.setItem('dzr-sw-reloaded',String(Date.now()));location.reload();
+  });
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    .then(reg=>reg.update()).catch(()=>{}));
 }
 </script>
 </body>
