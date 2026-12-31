@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
 import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,countWords,rephraseLocal} from './engine.js';
-import {exportDocx,exportPdf,ord} from './export.js';
+import {exportDocx,exportPdf,ord,paginateResearch,numberedFootnotes} from './export.js';
 
 const I={
  home:'M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z',
@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.1.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
+    <footer>DZ RESEARCH v1.2.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -220,7 +220,7 @@ function Mine({researches,setResearches,open,notify}){
     </div>))}</div></section>);
 }
 function Editor({r:initial,save,notify}){
-  const [r,setR]=useState(initial);
+  const [r,setR]=useState(()=>({...initial,footnotes:(initial.footnotes||[]).map((f,i)=>({id:'fn-old-'+i,...f}))}));
   const [fmt,setFmt]=useState({font:'Traditional Arabic',spacing:1.5});
   const [refQuery,setRefQuery]=useState(initial.meta.topic);
   const [found,setFound]=useState([]); const [searching,setSearching]=useState(false);
@@ -231,7 +231,10 @@ function Editor({r:initial,save,notify}){
     const next=kind==='rephrase'?rephraseLocal(cur):kind==='expand'?cur+'\n\n'+rephraseLocal('وتأسيسًا على ما سبق، يتبين أن هذه النقطة تحتاج إلى مزيد من التحليل الميداني في السياق الجزائري، مع ربطها بالدراسات السابقة والمراجع العلمية الموثقة.')
       :cur.split('\n\n')[0];
     setMatlab(bi,mi,next);notify('تم — راجع النص وحرّره بأسلوبك');};
-  const addFootnote=()=>{const text=prompt('نص الهامش (مرجع أو شرح):');if(text)setR(x=>({...x,footnotes:[...(x.footnotes||[]),{text}]}));};
+  const [preview,setPreview]=useState(false);
+  const addFootnote=(anchor,label)=>{const text=prompt('نص الهامش (مرجع أو شرح) — سيظهر أسفل صفحة: '+label);
+    if(text)setR(x=>({...x,footnotes:[...(x.footnotes||[]),{id:'fn'+Date.now(),text,anchor}]}));};
+  const fnNumbered=numberedFootnotes(r);
   const searchRefs=async()=>{setSearching(true);setFound(await fetchReferences(refQuery,10));setSearching(false);};
   return(<section className="panel editor"><h2>محرر البحث</h2>
     <p className="muted">{r.wordCount} كلمة · حوالي {r.estimatedPages} صفحة · حفظ تلقائي على جهازك</p>
@@ -246,6 +249,7 @@ function Editor({r:initial,save,notify}){
     <Field label="عنوان البحث"><input value={r.analysis.title} onChange={e=>setR(x=>({...x,analysis:{...x.analysis,title:e.target.value}}))}/></Field>
     <h3>المقدمة</h3>
     <textarea rows={10} value={r.intro} onChange={e=>setR(x=>({...x,intro:e.target.value}))}/>
+    <div className="actions"><button onClick={()=>addFootnote('intro:0','المقدمة')}>+ هامش أسفل صفحة المقدمة</button></div>
     {r.plan.map((b,bi)=>(<div key={b.id}><h3>المبحث {ord(bi+1)}: {b.title}</h3>
       {b.matalib.map((m,mi)=>(<div key={m.id} className="matlab-edit">
         <h4>المطلب {ord(mi+1)}: {m.title}</h4>
@@ -256,6 +260,7 @@ function Editor({r:initial,save,notify}){
           <button onClick={()=>tool(bi,mi,'shorten')}>اختصار</button>
           <button onClick={()=>setMatlab(bi,mi,m.content+'\n\n| العنصر | القيمة |\n|---|---|\n| مثال | ... |')}>+ جدول</button>
           <button onClick={()=>setMatlab(bi,mi,m.content+'\n\n«اقتباس موثق» (المؤلف، السنة).')}>+ اقتباس</button>
+          <button onClick={()=>addFootnote('matlab:'+m.id+':0','المطلب '+ord(mi+1))}>+ هامش أسفل الصفحة</button>
         </div>
         {(m.furou||[]).map((f,fi)=>(<div key={f.id}><h5>الفرع {ord(fi+1)}: {f.title}</h5>
           <textarea rows={4} value={f.content} onChange={e=>setR(x=>{const plan=x.plan.map((bb,i)=>i!==bi?bb:{...bb,matalib:bb.matalib.map((mm,j)=>j!==mi?mm:{...mm,furou:mm.furou.map((ff,k)=>k!==fi?ff:{...ff,content:e.target.value})})});return {...x,plan};})}/></div>))}
@@ -263,11 +268,13 @@ function Editor({r:initial,save,notify}){
     </div>))}
     <h3>الخاتمة</h3>
     <textarea rows={8} value={r.conclusion} onChange={e=>setR(x=>({...x,conclusion:e.target.value}))}/>
-    <h3>الهوامش السفلية ({(r.footnotes||[]).length})</h3>
-    {(r.footnotes||[]).map((f,i)=>(<div key={i} className="row"><span>{i+1}.</span>
-      <input value={f.text} onChange={e=>setR(x=>({...x,footnotes:x.footnotes.map((ff,j)=>j===i?{text:e.target.value}:ff)}))}/>
-      <button aria-label="حذف هامش" onClick={()=>setR(x=>({...x,footnotes:x.footnotes.filter((_,j)=>j!==i)}))}><Icon d={I.trash} s={15}/></button></div>))}
-    <button onClick={addFootnote}>+ إضافة هامش</button>
+    <div className="actions"><button onClick={()=>addFootnote('conclusion:0','الخاتمة')}>+ هامش أسفل صفحة الخاتمة</button></div>
+    <h3>التهميش أسفل كل صفحة ({fnNumbered.length})</h3>
+    <p className="muted">كل هامش مربوط بفقرة: يظهر رقمه مرتفعًا في النص، ونصه أسفل الصفحة نفسها في المعاينة وPDF وWord. الترقيم تسلسلي ويعاد تلقائيًا عند الحذف أو التحرير.</p>
+    {fnNumbered.map(f=>(<div key={f.id} className="row"><span><sup>{f.n}</sup></span>
+      <input value={f.text} onChange={e=>setR(x=>({...x,footnotes:x.footnotes.map(ff=>(ff.id||'')===f.id?{...ff,text:e.target.value}:ff)}))}/>
+      <button aria-label="حذف هامش" onClick={()=>setR(x=>({...x,footnotes:x.footnotes.filter(ff=>(ff.id||'')!==f.id)}))}><Icon d={I.trash} s={15}/></button></div>))}
+    {!fnNumbered.length&&<p className="muted">لا هوامش بعد — أضف هامشًا من أزرار «+ هامش أسفل الصفحة» عند كل مطلب.</p>}
     <h3>المراجع والمصادر</h3>
     <RefList refs={r.references} style={r.meta.citationStyle}
       onRemove={i=>setR(x=>({...x,references:x.references.filter((_,j)=>j!==i)}))}/>
@@ -284,13 +291,31 @@ function Editor({r:initial,save,notify}){
       <Field label="تباعد الأسطر"><select value={fmt.spacing} onChange={e=>setFmt({...fmt,spacing:+e.target.value})}>
         <option value="1">1</option><option value="1.5">1.5</option><option value="2">2</option></select></Field>
     </div>
-    <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 · هوامش 2.5 سم · ترقيم صفحات تلقائي · حواشي سفلية حقيقية في Word وPDF.</p>
+    <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 أسفل كل صفحة برقم مرتفع في النص · هوامش 2.5 سم · ترقيم صفحات وهامش تسلسلي تلقائي في المعاينة وWord وPDF.</p>
     <div className="actions">
       <button className="primary big" onClick={()=>exportDocx(r,fmt)}><Icon d={I.down}/> تصدير Word DOCX</button>
       <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تصدير PDF</button>
-      <button onClick={()=>window.print()}>طباعة / معاينة</button>
+      <button onClick={()=>setPreview(!preview)}>{preview?'إخفاء معاينة الصفحات':'معاينة الصفحات والتهميش'}</button>
+      <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),350);}}>طباعة</button>
     </div>
+    {preview&&<PagesPreview r={r}/>}
   </section>);
+}
+function PagesPreview({r}){
+  const pages=useMemo(()=>paginateResearch(r),[r]);
+  return(<div className="pages-preview">{pages.map((pg,pi)=>(
+    <div key={pi} className="a4-page">
+      {pg.cover?(<div className="a4-cover">{pg.cover.map((l,i)=>(<p key={i} className={i===5?'a4-title':''}>{l||'\u00a0'}</p>))}</div>)
+      :(<>
+        <div className="a4-body">{pg.lines.map((l,i)=>(
+          <div key={i} className={'a4-line'+(l.bold?' bold':'')} style={{fontSize:(l.size/32*14)+'pt'}}>
+            {l.text}{l.fnRefs&&l.fnRefs.length>0&&<sup className="fn-ref">{l.fnRefs.join('،')}</sup>}
+          </div>))}</div>
+        {pg.footnoteLines&&pg.footnoteLines.length>0&&(
+          <div className="a4-footnotes">{pg.footnoteLines.map((fl,i)=>(<div key={i}>{fl.text}</div>))}</div>)}
+      </>)}
+      <div className="a4-pagenum">{pi+1}</div>
+    </div>))}</div>);
 }
 function Library({custom,notify}){
   const [q,setQ]=useState('');const [type,setType]=useState('الكل');const [results,setResults]=useState([]);const [loading,setLoading]=useState(false);

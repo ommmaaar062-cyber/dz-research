@@ -227,9 +227,20 @@ export function generateResearch(meta, analysis, plan, pages){
     round++;
   }
   sections.forEach(b=>b.matalib.forEach(m=>{ m.content = m.paras.join('\n\n'); delete m.paras; }));
+  // تهميش أسفل كل صفحة: هوامش من المراجع الحقيقية مرساة في فقرات النص
+  // (رقم مرتفع في النص يقابله الهامش أسفل صفحته) وتوزع على المطالب
+  const refs=analysis.references||[];
+  const footnotes=[];
+  if(refs.length){
+    footnotes.push({id:'fn-intro',anchor:'intro:0',text:formatRef(refs[0],meta.citationStyle||'traditional')});
+    flat.forEach(({m},i)=>{
+      const ref=refs[(i+1)%refs.length];
+      footnotes.push({id:'fn-'+m.id,anchor:`matlab:${m.id}:0`,text:formatRef(ref,meta.citationStyle||'traditional')});
+    });
+  }
   const research = {
     id:'r'+Date.now(), meta, analysis, plan:sections, intro, conclusion,
-    references: analysis.references||[], footnotes:[], pages,
+    references: refs, footnotes, pages,
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()
   };
   research.wordCount = countWords(research);

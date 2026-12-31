@@ -1,6 +1,6 @@
 import {analyzeTopic,generateResearch,proposePlan,formatRef,parseTopic,filterRelevantRefs} from '../src/engine.js';
 import {curatedRefs} from '../src/data.js';
-import {researchBlocks} from '../src/export.js';
+import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
 const meta={topic:'دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر',specialty:'التسويق',level:'السنة الثالثة ليسانس',language:'ar',university:'جامعة الجزائر 3',citationStyle:'traditional'};
 const parsed=parseTopic(meta.topic);
@@ -49,4 +49,35 @@ const {Document,Packer,Paragraph,TextRun,FootnoteReferenceRun}=await import('doc
 const doc=new Document({footnotes:{1:{children:[new Paragraph('هامش تجريبي')]}},sections:[{children:[new Paragraph({children:[new TextRun('نص'),new FootnoteReferenceRun(1)]})]}]});
 const buf=await Packer.toBuffer(doc);
 ok(buf.length>1000,'docx with footnotes generated '+buf.length+' bytes');
+// التهميش أسفل كل صفحة + ترقيم مرتفع في النص
+ok(r.footnotes.length>=10,'generated footnotes anchored: '+r.footnotes.length);
+const nf=numberedFootnotes(r);
+ok(nf.every((f,i)=>f.n===i+1),'footnote numbers sequential 1..N');
+const pages=paginateResearch(r);
+let fnPages=0, fnTotal=0, mismatch=0;
+pages.forEach(pg=>{
+  const refsOnPage=pg.lines.flatMap(l=>l.fnRefs||[]);
+  const fnsOnPage=(pg.footnotes||[]).map(f=>f.n);
+  if(fnsOnPage.length)fnPages++;
+  fnTotal+=fnsOnPage.length;
+  if(JSON.stringify(refsOnPage)!==JSON.stringify(fnsOnPage))mismatch++;
+  if(fnsOnPage.length&&!(pg.footnoteLines||[]).length)mismatch++;
+});
+ok(mismatch===0,'every superscript ref matches footnote at bottom of SAME page');
+ok(fnTotal===nf.length,'all footnotes placed on pages: '+fnTotal+'/'+nf.length);
+ok(fnPages>=3,'footnotes spread across pages, not last page only: '+fnPages+' pages with footnotes / '+pages.length);
+// إعادة ترقيم بعد حذف هامش
+const rDel={...r,footnotes:r.footnotes.filter((_,i)=>i!==2)};
+ok(numberedFootnotes(rDel).every((f,i)=>f.n===i+1),'renumbering after delete');
+// DOCX: حواشي حقيقية مرجعية في النص
+const blob=await buildDocx(r);
+const buf2=Buffer.from(await blob.arrayBuffer());
+ok(buf2.length>5000,'buildDocx generated '+buf2.length+' bytes');
+import {execSync} from 'child_process'; import {writeFileSync} from 'fs';
+writeFileSync('/tmp/dzr-test.docx',buf2);
+const docXml=execSync('python3 -c "import zipfile,sys;z=zipfile.ZipFile(\'/tmp/dzr-test.docx\');print(z.namelist());print(z.read(\'word/document.xml\').decode().count(\'footnoteReference\'));print(z.read(\'word/footnotes.xml\').decode().count(\'<w:footnote \'))"').toString();
+console.log(docXml.trim().split('\n').slice(-2).join(' | '));
+const [refCount,fnCount]=docXml.trim().split('\n').slice(-2).map(Number);
+ok(refCount===nf.length,'DOCX superscript footnote refs in text: '+refCount);
+ok(fnCount>=nf.length,'DOCX true footnotes.xml entries: '+fnCount);
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
