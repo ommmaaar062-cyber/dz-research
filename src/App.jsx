@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
-import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,countWords,rephraseLocal} from './engine.js';
+import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal} from './engine.js';
 import {exportDocx,exportPdf,ord,paginateResearch,numberedFootnotes} from './export.js';
 
 const I={
@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.3.2 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.3.1-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v1.4.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.3.1-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -107,7 +107,7 @@ function NewResearch({custom,profile,onDone,notify}){
     const a=analyzeTopic(meta); setAnalysis(a); setStep(2);
     setRefsLoading(true);
     const live=await fetchReferences(meta.topic,8,meta.specialty);
-    if(live.length) setAnalysis(prev=>prev?{...prev,references:[...live,...prev.references]}:prev);
+    if(live.length) setAnalysis(prev=>prev?{...prev,references:selectReferences([...live,...prev.references],meta.specialty,meta.topic)}:prev);
     setRefsLoading(false);
   };
   const setA=(k,v)=>setAnalysis(a=>({...a,[k]:v}));
@@ -140,9 +140,8 @@ function NewResearch({custom,profile,onDone,notify}){
   return(<section className="panel"><h2>تحليل الموضوع — راجع وعدّل قبل الإنشاء</h2>
     <p className="muted">مقترحات محرك التحليل المحلي الذكي{profile.aiKey?' (مفتاح AI الخارجي محفوظ في حسابك)':''}. لن يبدأ إنشاء البحث الكامل إلا بعد موافقتك على الخطة.</p>
     <Field label="العنوان الأكاديمي المقترح"><input value={analysis.title} onChange={e=>setA('title',e.target.value)}/></Field>
-    <Field label="مقدمة أولية"><textarea rows={4} value={analysis.introDraft} onChange={e=>setA('introDraft',e.target.value)}/></Field>
-    <Field label="الإشكالية الرئيسية"><textarea rows={2} value={analysis.problematique} onChange={e=>setA('problematique',e.target.value)}/></Field>
-    <Field label="الأسئلة الفرعية (سطر لكل سؤال)"><textarea rows={4} value={analysis.subQuestions.join('\n')} onChange={e=>setA('subQuestions',e.target.value.split('\n'))}/></Field>
+    <Field label="مقدمة أولية (نصف صفحة، بلا أسئلة فرعية)"><textarea rows={4} value={analysis.introDraft} onChange={e=>setA('introDraft',e.target.value)}/></Field>
+    <Field label="الإشكالية — سؤال واحد حول البحث"><textarea rows={2} value={analysis.problematique} onChange={e=>setA('problematique',e.target.value)}/></Field>
     <Field label="الفرضيات (سطر لكل فرضية)"><textarea rows={3} value={analysis.hypotheses.join('\n')} onChange={e=>setA('hypotheses',e.target.value.split('\n'))}/></Field>
     <div className="form-grid">
       <Field label="أهمية البحث"><textarea rows={3} value={analysis.importance} onChange={e=>setA('importance',e.target.value)}/></Field>
@@ -156,7 +155,7 @@ function NewResearch({custom,profile,onDone,notify}){
         <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>setType(v)}><b>{t}</b><small>{d}</small></button>))}
     </div>
     {type==='custom'&&<Field label={`عدد الصفحات: ${pages}`}><input type="range" min="5" max="60" value={pages} onChange={e=>setPages(+e.target.value)}/></Field>}
-    <h3>مراجع أولية {refsLoading&&'(جارٍ جلب مراجع حقيقية من Crossref وOpenAlex...)'}</h3>
+    <h3>مراجع البحث ({analysis.references.length} من 7–8 مراجع حقيقية) {refsLoading&&'(جارٍ جلب مراجع حقيقية من Crossref وOpenAlex...)'}</h3>
     <RefList refs={analysis.references} style={meta.citationStyle}/>
     <div className="actions">
       <button onClick={()=>setStep(1)}>رجوع</button>
@@ -251,7 +250,7 @@ function Editor({r:initial,save,notify}){
     <Field label="عنوان البحث"><input value={r.analysis.title} onChange={e=>setR(x=>({...x,analysis:{...x.analysis,title:e.target.value}}))}/></Field>
     <h3>المقدمة</h3>
     <textarea rows={10} value={r.intro} onChange={e=>setR(x=>({...x,intro:e.target.value}))}/>
-    <p className="muted">المقدمة في صفحة وحدها وبدون تهميش، وخطة البحث في صفحة وحدها بعدها، وكل مطلب يبدأ في صفحة جديدة.</p>
+    <p className="muted">المقدمة نصف صفحة في صفحة وحدها، بلا أسئلة فرعية وبلا تهميش، مع إشكالية سؤال واحد حول البحث. خطة البحث في صفحة وحدها بعدها، وكل مطلب يبدأ في صفحة جديدة، والتهميش في جميع صفحات المطالب.</p>
     {r.plan.map((b,bi)=>(<div key={b.id}><h3>المبحث {ord(bi+1)}: {b.title}</h3>
       {b.matalib.map((m,mi)=>(<div key={m.id} className="matlab-edit">
         <h4>المطلب {ord(mi+1)}: {m.title}</h4>
@@ -272,12 +271,12 @@ function Editor({r:initial,save,notify}){
     <textarea rows={8} value={r.conclusion} onChange={e=>setR(x=>({...x,conclusion:e.target.value}))}/>
     <div className="actions"><button onClick={()=>addFootnote('conclusion:0','الخاتمة')}>+ هامش أسفل صفحة الخاتمة</button></div>
     <h3>التهميش أسفل كل صفحة ({fnNumbered.length})</h3>
-    <p className="muted">مثل جامعات الجزائر: المقدمة بدون تهميش، وكل هامش مربوط بفقرة في مطلب — رقمه مرتفع في النص ونصه أسفل الصفحة نفسها، وترقيم التهميش يتجدد كل صفحة (1، 2، 3) في المعاينة وPDF وWord.</p>
+    <p className="muted">مثل جامعات الجزائر: المقدمة بدون تهميش، والتهميش في جميع صفحات المطالب واستمرارها — كل هامش مربوط بفقرة، رقمه مرتفع في النص ونصه أسفل الصفحة نفسها، وترقيمه يتجدد كل صفحة (1، 2، 3) في المعاينة وPDF وWord، من مراجع البحث 7–8 الحقيقية.</p>
     {fnNumbered.map(f=>(<div key={f.id} className="row"><span>{fnPageInfo[f.id]?`صفحة ${fnPageInfo[f.id].page} · رقم ${fnPageInfo[f.id].n}`:''}</span>
       <input value={f.text} onChange={e=>setR(x=>({...x,footnotes:x.footnotes.map(ff=>(ff.id||'')===f.id?{...ff,text:e.target.value}:ff)}))}/>
       <button aria-label="حذف هامش" onClick={()=>setR(x=>({...x,footnotes:x.footnotes.filter(ff=>(ff.id||'')!==f.id)}))}><Icon d={I.trash} s={15}/></button></div>))}
     {!fnNumbered.length&&<p className="muted">لا هوامش بعد — أضف هامشًا من أزرار «+ هامش أسفل الصفحة» عند كل مطلب.</p>}
-    <h3>المراجع والمصادر</h3>
+    <h3>المراجع والمصادر ({r.references.length} من 7–8)</h3>
     <RefList refs={r.references} style={r.meta.citationStyle}
       onRemove={i=>setR(x=>({...x,references:x.references.filter((_,j)=>j!==i)}))}/>
     <div className="row"><input value={refQuery} onChange={e=>setRefQuery(e.target.value)} placeholder="ابحث عن مراجع حقيقية..."/>
@@ -285,7 +284,7 @@ function Editor({r:initial,save,notify}){
     {found.length>0&&<ul className="refs">{found.map((f,i)=>(<li key={i}>
       <span className={'badge '+(f.verified?'ok':'warn')}>{f.verified?'متحقق منه':'يحتاج مراجعة'}</span>
       <span>{formatRef(f,r.meta.citationStyle)}</span>
-      <button onClick={()=>{setR(x=>({...x,references:[...x.references,f]}));notify('أُضيف المرجع');}}>إضافة</button></li>))}</ul>}
+      <button onClick={()=>{if(r.references.length>=8){notify('مراجع البحث 7–8 كحد أقصى — احذف مرجعًا أولًا');return;} setR(x=>({...x,references:[...x.references,f]}));notify('أُضيف المرجع');}}>إضافة</button></li>))}</ul>}
     <h3>التصدير والتنسيق</h3>
     <div className="form-grid">
       <Field label="الخط"><select value={fmt.font} onChange={e=>setFmt({...fmt,font:e.target.value})}>
@@ -358,7 +357,7 @@ function Help(){return(<section className="panel"><h2>المساعدة</h2>
     <li><b>راجع التحليل</b>: العنوان، الإشكالية، الفرضيات، وخطة المباحث والمطالب — عدّل كل شيء قبل الموافقة. لا فصول أبدًا.</li>
     <li><b>اختر نوع البحث</b>: عادي 10 صفحات، مفصل 30 صفحة، أو عدد مخصص.</li>
     <li><b>حرّر بحثك</b>: فقرات، جداول، اقتباسات، ومراجع حقيقية من Crossref وOpenAlex.</li>
-    <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة في صفحة وحدها وبدون تهميش، خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص.</li>
+    <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة نصف صفحة في صفحة وحدها، بلا أسئلة فرعية وبلا تهميش، مع إشكالية سؤال واحد حول البحث؛ خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش في جميع صفحات المطالب أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص، من 7–8 مراجع حقيقية.</li>
     <li><b>صدّر</b> Word DOCX قابلًا للتحرير أو PDF جاهزًا للطباعة بتنسيق جامعي.</li>
   </ol>
   <h3>نظام التهميش والتوثيق الأكاديمي</h3>
@@ -367,7 +366,7 @@ function Help(){return(<section className="panel"><h2>المساعدة</h2>
     <li>الكتاب: المؤلف، عنوان الكتاب، دار النشر، مكان النشر، سنة النشر، رقم الصفحة. المقال العلمي: الباحث، عنوان المقال، اسم المجلة، المجلد، العدد، السنة، الصفحة. الموقع الإلكتروني: الكاتب إن وجد، عنوان المقال، اسم الموقع، الرابط، تاريخ الاطلاع.</li>
     <li>عند تكرار المرجع: «المرجع نفسه» عند التكرار المباشر و«المرجع السابق» عند العودة إليه. الترقيم تلقائي ويتجدد كل صفحة (1، 2، 3)، وكل هامش يظهر أسفل صفحة الاستشهاد — في المعاينة وPDF وWord فعليًا، لا مجرد أرقام إحالة.</li>
     <li>ممنوع اختلاق المراجع أو أرقام الصفحات أو الروابط: مصادر حقيقية قابلة للتحقق فقط، ورقم الصفحة يُذكر فقط إن تحقق من المصدر وإلا حُذف وعُلّم المرجع «يحتاج مراجعة».</li>
-    <li>قائمة مراجع نهائية مرتبة أبجديًا في آخر البحث، دون الاكتفاء بها عن الحواشي السفلية.</li>
+    <li>مراجع البحث 7–8 مراجع حقيقية فقط، وقائمة مراجع نهائية مرتبة أبجديًا في آخر البحث، دون الاكتفاء بها عن الحواشي السفلية.</li>
   </ul>
   <div className="notice">الجودة الأكاديمية: لا مراجع مخترعة، لا أرقام صفحات مخترعة، لا حشو بالتكرار. راجع بحثك دائمًا مع أستاذك قبل التسليم، واعتبر المحتوى المولّد مسودة للانطلاق لا بديلًا عن عملك العلمي.</div>
 </section>);}

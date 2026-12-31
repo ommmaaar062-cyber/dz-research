@@ -1,5 +1,5 @@
 // DZ RESEARCH — محرك تحليل الموضوع وتوليد البحث (محلي ذكي) + مراجع حقيقية Crossref/OpenAlex
-import { curatedRefs } from './data.js';
+import { curatedRefs, curatedPool } from './data.js';
 
 const clean = s => (s||'').trim().replace(/\s+/g,' ');
 const STOP = new Set(['في','من','إلى','على','عن','دور','أثر','تأثير','دراسة','تحليل','و','مع','بين','عند','لدى','نحو','the','of','in','and','de','la','le','des','du','et','en','à','au','aux']);
@@ -50,25 +50,16 @@ export function analyzeTopic({topic,specialty='',level='',language='ar'}){
   const p = parseTopic(t);
   const {subject:S, target:T} = p;
   const title = /الجزائر/.test(t) ? t : `${t} — دراسة في السياق الجزائري`;
+  // الإشكالية سؤال واحد حول البحث (قاعدة عمر) — بلا أسئلة فرعية
   const problematique = T
     ? (p.kind==='effect'
-        ? `إلى أي مدى يؤثر ${S} في ${T} في الجزائر؟ وما هي الآليات والشروط الكفيلة بتعظيم آثاره الإيجابية والحدّ من تحدياته؟`
-        : `إلى أي مدى يساهم ${S} في ${T} في الجزائر؟ وما هي الآليات والشروط الكفيلة بتعظيم هذه المساهمة والحدّ من التحديات التي تواجهها؟`)
-    : `ما هو واقع ${S} في الجزائر؟ وما هي العوامل المؤثرة فيه، والتحديات التي تواجهه، والسبل الكفيلة بتطويره؟`;
+        ? `إلى أي مدى يؤثر ${S} في ${T} في الجزائر، وما الآليات والشروط الكفيلة بتعظيم آثاره الإيجابية والحدّ من تحدياته؟`
+        : `إلى أي مدى يساهم ${S} في ${T} في الجزائر، وما الآليات والشروط الكفيلة بتعظيم هذه المساهمة والحدّ من التحديات التي تواجهها؟`)
+    : `ما واقع ${S} في الجزائر، وما العوامل المؤثرة فيه والتحديات التي تواجهه والسبل الكفيلة بتطويره؟`;
   return {
     title,
     introDraft:`يُعدّ موضوع «${t}» من المواضيع ذات الأهمية المتزايدة في مجال ${specialty||'التخصص'}، لما يرتبط به من تحولات علمية وتطبيقية تمسّ المؤسسات والمجتمع في الجزائر. ${T?`فقد أصبح ${S} عنصرًا مؤثرًا في ${T}، وهو ما يفرض دراسته دراسة أكاديمية منظمة تضبط مفاهيمه، وتحلّل آلياته وعوامله، وترصد واقعه وتحدياته في السياق الجزائري.`:`وهو ما يفرض دراسته دراسة أكاديمية منظمة تضبط مفاهيمه، وتحلّل عوامله وآلياته، وترصد واقعه وتحدياته في السياق الجزائري.`} ويهدف هذا البحث إلى تقديم معالجة علمية متوازنة تربط بين الإطار النظري والجانب التطبيقي، وصولًا إلى نتائج وتوصيات قابلة للاستفادة منها.`,
     problematique,
-    subQuestions: T ? [
-      `ما المقصود بـ${S}، وما هي خصائصه ومجالات تطبيقه؟`,
-      `ما المقصود بـ${T}، وما هي أبعاده ومؤشرات قياسه؟`,
-      `كيف يساهم ${S} في ${T}، وما هي الآليات التي يتم بها ذلك؟`,
-      `ما هو واقع ${p.relation} في الجزائر، وما هي التحديات التي تواجهه وسبل تجاوزها؟`]
-    : [
-      `ما المقصود بـ${S}، وما هي مفاهيمه وخصائصه الأساسية؟`,
-      `ما هي العوامل المؤثرة في ${S} في السياق الجزائري؟`,
-      `ما هي الآليات والتطبيقات العملية المرتبطة بـ${S}؟`,
-      `ما هي التحديات والصعوبات التي تواجه ${S}، وكيف يمكن تجاوزها؟`],
     hypotheses: T ? [
       `يساهم ${S} مساهمة إيجابية في ${T} في السياق الجزائري.`,
       `تتوقف فعالية مساهمة ${S} في ${T} على توفر بيئة تنظيمية وتقنية وبشرية ملائمة.`,
@@ -189,10 +180,51 @@ function makePara(ctx, dimIdx, variant, maxSentences){
 }
 const wc = s => (s||'').split(/\s+/).filter(Boolean).length;
 
+// مراجع البحث: 7–8 مراجع حقيقية فقط (قاعدة عمر) — الأفضل صلةً وتحققًا،
+// وتُستكمل من كتب موثقة عند الحاجة، بلا اختراع أبدًا
+export function selectReferences(refs, specialty='', topic=''){
+  const seen=new Set(); const uniq=[];
+  (refs||[]).forEach(r=>{ if(!r||!r.title)return;
+    const k=((r.author||'')+'|'+r.title).toLowerCase().slice(0,90);
+    if(seen.has(k))return; seen.add(k); uniq.push(r); });
+  const ranked=uniq.map((r,i)=>({r,i})).sort((x,y)=>
+    ((y.r.relevance||0)-(x.r.relevance||0)) || ((y.r.verified?1:0)-(x.r.verified?1:0)) || (x.i-y.i)).map(x=>x.r);
+  const out=ranked.slice(0,8);
+  if(out.length<7){
+    for(const r of curatedPool(specialty, topic)){
+      if(out.length>=8)break;
+      const k=((r.author||'')+'|'+r.title).toLowerCase().slice(0,90);
+      if(seen.has(k))continue; seen.add(k); out.push(r);
+    }
+  }
+  return out.slice(0,8);
+}
+// مقدمة نصف صفحة (قاعدة عمر): تمهيد موجز + إشكالية سؤال واحد حول البحث
+// + منهج وخطة باختصار — بلا أسئلة فرعية وبلا تهميش، في صفحة وحدها
+export function buildIntro(meta, analysis, plan){
+  const p = analysis.parsed || parseTopic(meta.topic);
+  let draft = clean((analysis.introDraft||'').replace(/الأسئلة الفرعية[^.؟]*[.؟]?/g,''));
+  if(!draft) draft = `يُعدّ موضوع «${clean(meta.topic)}» من المواضيع ذات الأهمية المتزايدة في مجال ${meta.specialty||'التخصص'}، لما يرتبط به من تحولات علمية وتطبيقية تمسّ المؤسسات والمجتمع في الجزائر، وهو ما يفرض دراسته دراسة أكاديمية منظمة تضبط مفاهيمه وتحلّل آلياته وعوامله وترصد واقعه وتحدياته في السياق الجزائري.`;
+  // تمهيد موجز: أول جملتين وبحد أقصى نحو 80 كلمة حتى تبقى المقدمة نصف صفحة
+  const sentences = draft.split(/(?<=[.؟])\s+/).filter(Boolean);
+  let tamheed=''; for(const sen of sentences){ if(wc(tamheed+' '+sen)>95 && tamheed)break; tamheed=(tamheed+' '+sen).trim(); if(wc(tamheed)>=78)break; }
+  if(!/[.؟]$/.test(tamheed)) tamheed+='.';
+  // إشكالية: سؤال واحد فقط
+  let prob = clean(analysis.problematique||'');
+  const qm = prob.indexOf('؟'); if(qm>=0) prob = prob.slice(0,qm+1);
+  if(!prob) prob = `ما واقع ${p.subject} في الجزائر، وما التحديات التي تواجهه والسبل الكفيلة بتطويره؟`;
+  const methodShort = clean((analysis.method||'المنهج الوصفي التحليلي').split(/[،.]/)[0]);
+  const closing = `وللإجابة عن هذه الإشكالية اعتمد هذا البحث ${methodShort}، وقُسّم إلى ${plan.length} مباحث تضم مطالب مترابطة تعالج الموضوع من إطاره النظري إلى تحليله وتطبيقه في السياق الجزائري، ثم خاتمة تتضمن أهم النتائج والتوصيات، فقائمة المراجع والمصادر المعتمدة.`;
+  let intro = `${tamheed}\n\nومن هذا المنطلق تتمحور إشكالية هذا البحث حول السؤال الآتي: ${prob}\n\n${closing}`;
+  if(wc(intro)<152) intro = intro.replace('\n\nومن هذا المنطلق',
+    ' ويكتسب هذا الموضوع أهميته من ارتباطه المباشر باحتياجات المؤسسات الجزائرية وحاجتها إلى دراسات أكاديمية توثّقه وتقترح حلولًا عملية قابلة للتطبيق.\n\nومن هذا المنطلق');
+  return intro;
+}
+
 export function generateResearch(meta, analysis, plan, pages){
   const p = analysis.parsed || parseTopic(meta.topic);
   const target = Math.round(pages*300); // ~300 كلمة في الصفحة بتنسيق جامعي (14، تباعد 1.5)
-  const intro = `${analysis.introDraft}\n\nإشكالية البحث: ${analysis.problematique}\n\nالأسئلة الفرعية:\n${analysis.subQuestions.map((q,i)=>`${i+1}. ${q}`).join('\n')}\n\nفرضيات البحث:\n${analysis.hypotheses.map((h,i)=>`${i+1}. ${h}`).join('\n')}\n\nأهمية البحث: ${analysis.importance}\n\nأهداف البحث:\n${analysis.objectives.map((o,i)=>`${i+1}. ${o}`).join('\n')}\n\nأسباب اختيار الموضوع:\n${analysis.reasons.map((r,i)=>`${i+1}. ${r}`).join('\n')}\n\nمنهج البحث: ${analysis.method}\n\nحدود البحث: ${analysis.limits}\n\nخطة البحث: اعتمد هذا البحث تقسيمًا إلى ${plan.length} مباحث، يضم كل مبحث مطالب مترابطة تعالج جوانب الموضوع من الإطار النظري إلى التحليل والتطبيق، ثم خاتمة تتضمن النتائج والتوصيات، فقائمة المراجع والمصادر.`;
+  const intro = buildIntro(meta, analysis, plan);
   const conclusion = `خلص هذا البحث إلى أن موضوع «${clean(meta.topic)}» يمثل رهانًا علميًا وعمليًا حقيقيًا في السياق الجزائري، وأن آثاره الإيجابية مشروطة بتوفر بيئة تنظيمية وتقنية وبشرية ملائمة، وبتنسيق فعلي بين الجامعة والمؤسسات والهيئات المعنية.\n\nالنتائج:\n1. تأكدت الفرضية الأولى المتعلقة بالأثر الإيجابي للموضوع على الأداء في السياق المدروس.\n2. تبين أن فعالية التطبيقات تتوقف على التكوين والبنية التحتية والتنسيق المؤسساتي.\n3. ما تزال هناك تحديات قائمة، لكنها قابلة للتجاوز بسياسات مدروسة.\n4. تتفق نتائج هذا البحث في مجملها مع ما توصلت إليه الدراسات السابقة، مع خصوصيات يفرضها السياق الجزائري.\n\nالتوصيات:\n1. الاستثمار في تكوين الموارد البشرية المتخصصة.\n2. تطوير البنية التحتية والشراكة بين الجامعة والمؤسسات.\n3. تشجيع البحث العلمي الجزائري في هذا المجال ونشر نتائجه.\n4. إجراء دراسات ميدانية أوسع بعينات أكبر في بحوث مستقبلية.`;
   // توزيع المحتوى على المطالب حتى بلوغ عدد الكلمات المستهدف فعليًا
   const sections = plan.map(b=>({...b, matalib:b.matalib.map(m=>({...m, paras:[], furou:(m.furou||[]).map(f=>({...f}))}))}));
@@ -229,22 +261,30 @@ export function generateResearch(meta, analysis, plan, pages){
   sections.forEach(b=>b.matalib.forEach(m=>{ m.content = m.paras.join('\n\n'); delete m.paras; }));
   // تهميش أسفل كل صفحة: هوامش من المراجع الحقيقية مرساة في فقرات النص
   // (رقم مرتفع في النص يقابله الهامش أسفل صفحته) وتوزع على المطالب
-  const refs=analysis.references||[];
+  // مراجع البحث 7–8 حقيقية، والتهميش في جميع صفحات المطالب:
+  // هامش مرسًى في كل فقرة من فقرات المطالب والفروع (والخاتمة)،
+  // فيظهر أسفل كل صفحة محتوى برقم مرتفع في النص، وترقيمه يتجدد كل صفحة.
+  // المقدمة وخطة البحث والغلاف بلا تهميش (قواعد عمر السابقة).
+  const refs=selectReferences(analysis.references||[], meta.specialty, meta.topic);
   const footnotes=[];
-  // المقدمة بدون تهميش: الهوامش في المطالب فقط، بالتهميش التقليدي الجزائري
-  // مع «المرجع نفسه» عند التكرار المباشر و«مرجع سابق» عند العودة لمرجع مذكور
   if(refs.length){
+    const anchors=[];
+    sections.forEach(b=>b.matalib.forEach(m=>{
+      (m.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push(`matlab:${m.id}:${pi}`));
+      (m.furou||[]).forEach(f=>(f.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push(`far3:${f.id}:${pi}`)));
+    }));
+    anchors.push('conclusion:0');
     const seen=new Set(); let prevKey=null;
-    flat.forEach(({m},i)=>{
+    anchors.forEach((anchor,i)=>{
       const ref=refs[i%refs.length];
       const key=ref.id||(ref.author+'|'+ref.title);
-      footnotes.push({id:'fn-'+m.id,anchor:`matlab:${m.id}:0`,refKey:key,
+      footnotes.push({id:'fn-'+i,anchor,refKey:key,
         text:formatFootnote(ref,meta.citationStyle||'traditional',key===prevKey,seen.has(key))});
       seen.add(key); prevKey=key;
     });
   }
   const research = {
-    id:'r'+Date.now(), meta, analysis, plan:sections, intro, conclusion,
+    id:'r'+Date.now(), meta, analysis:{...analysis,subQuestions:undefined}, plan:sections, intro, conclusion,
     references: refs, footnotes, pages,
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()
   };

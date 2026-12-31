@@ -1,4 +1,4 @@
-import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs} from '../src/engine.js';
+import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences} from '../src/engine.js';
 import {curatedRefs} from '../src/data.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
@@ -6,16 +6,27 @@ const meta={topic:'دور الذكاء الاصطناعي في تطوير الت
 const parsed=parseTopic(meta.topic);
 ok(parsed.subject==='الذكاء الاصطناعي'&&parsed.target==='تطوير التسويق الإلكتروني','parse دور X في Y: '+parsed.subject+' | '+parsed.target);
 const a=analyzeTopic(meta);
-ok(a.title&&a.problematique&&a.subQuestions.length===4&&a.hypotheses.length===3,'analysis complete');
+ok(a.title&&a.problematique&&a.hypotheses.length===3,'analysis complete');
+ok(!('subQuestions' in a),'no sub-questions in analysis (Omar v1.4)');
+ok((a.problematique.match(/؟/g)||[]).length===1,'problematique is ONE question: '+a.problematique);
 ok(a.problematique.includes('يساهم الذكاء الاصطناعي في تطوير التسويق الإلكتروني'),'problematique grammar: '+a.problematique);
-ok(!/يؤثر الذكاء الاصطناعي تطوير|يساهم الذكاء الاصطناعي تطوير/.test(a.problematique+a.subQuestions.join(' ')+a.hypotheses.join(' ')),'no missing preposition');
-ok(a.subQuestions.some(q=>q.includes('التسويق الإلكتروني')),'full phrase preserved incl الإلكتروني');
+ok(!/يؤثر الذكاء الاصطناعي تطوير|يساهم الذكاء الاصطناعي تطوير/.test(a.problematique+a.hypotheses.join(' ')),'no missing preposition');
+ok(a.problematique.includes('التسويق الإلكتروني'),'full phrase preserved incl الإلكتروني');
 ok(a.plan[0].title.includes('للذكاء الاصطناعي'),'mabhath title contraction: '+a.plan[0].title);
 const a2=analyzeTopic({...meta,topic:'أثر الرقمنة على جودة الخدمات العمومية في الجزائر',specialty:'علوم التسيير'});
 ok(a2.problematique.includes('يؤثر')&&a2.problematique.includes('في جودة الخدمات العمومية'),'effect grammar: '+a2.problematique);
 ok(a.plan.length===3&&a.plan.every(b=>b.matalib.length===3),'plan 3x3');
 ok(proposePlan(meta.topic,6,5).length===6,'plan max 6 mabahith');
 const r=generateResearch(meta,a,a.plan,10);
+const introWords=r.intro.split(/\s+/).filter(Boolean).length;
+ok(introWords>=140&&introWords<=190,'intro half page 140-190 words: '+introWords);
+ok(!r.intro.includes('الأسئلة الفرعية'),'intro has NO sub-questions');
+ok((r.intro.match(/؟/g)||[]).length===1,'intro contains exactly one problematique question');
+ok(r.intro.includes(a.problematique),'intro contains the problematique question');
+ok(buildIntro(meta,a,a.plan).split(/\s+/).length<=190,'buildIntro half page');
+ok(r.references.length>=7&&r.references.length<=8,'references 7-8 real: '+r.references.length);
+ok(selectReferences(Array.from({length:12},(_,i)=>({author:'A'+i,title:'T'+i,year:2020,verified:true,relevance:12-i})),'التسويق',meta.topic).length===8,'selectReferences caps at 8');
+ok(selectReferences([{author:'X',title:'Y',year:2020}],'التسويق',meta.topic).length>=7,'selectReferences fills to 7-8 from curated verified');
 const blocks=researchBlocks(r);
 const text=blocks.map(b=>b.text||(b.lines||[]).join(' ')).join('\n');
 ok(!/الفصل الأول|فصول البحث|خلاصة الفصل/.test(text),'no chapters');
@@ -111,16 +122,24 @@ pages.forEach(pg=>{
 });
 ok(mismatch===0,'every superscript ref matches footnote at bottom of SAME page');
 ok(restartOk,'footnote numbering restarts 1,2,3 on every page');
-ok(fnTotal===nf.length,'all footnotes placed on pages: '+fnTotal+'/'+nf.length);
+ok(fnTotal>=nf.length,'all footnotes placed on pages (+page guarantee): '+fnTotal+'/'+nf.length);
 ok(fnPages>=3,'footnotes spread across pages: '+fnPages+' pages with footnotes / '+pages.length+' total pages');
-console.log('pages: total='+pages.length+' intro='+introPages.length+' plan@'+(planIdx+1));
+const matlabPages=pages.filter(pg=>pg.lines.some(l=>l.section==='matlab'));
+ok(matlabPages.length>0&&matlabPages.every(pg=>(pg.footnotes||[]).length>=1),'EVERY matlab page has footnote at bottom: '+matlabPages.length+' matlab pages');
+ok(pages.filter(pg=>['cover','intro','plan','references'].includes(pg.section)).every(pg=>!(pg.footnotes||[]).length),'cover/intro/plan/references pages have no footnotes');
+ok(pages.filter(pg=>pg.lines.some(l=>l.section==='conclusion')).every(pg=>(pg.footnotes||[]).length>=1),'conclusion page footnoted');
+// بحث قديم بهامش واحد لكل مطلب: صفحات الاستمرار تُستكمل عند التقسيم
+const rLegacy={...r,footnotes:r.plan.flatMap(b=>b.matalib).map((m,i)=>({id:'leg'+i,anchor:'matlab:'+m.id+':0',text:'هامش قديم '+(i+1)}))};
+const legacyPages=paginateResearch(rLegacy);
+ok(legacyPages.filter(pg=>pg.lines.some(l=>l.section==='matlab')).every(pg=>(pg.footnotes||[]).length>=1),'legacy research: every matlab page footnoted after pagination guarantee');
+console.log('pages: total='+pages.length+' intro='+introPages.length+' plan@'+(planIdx+1)+' matlabPages='+matlabPages.length);
 // عدة هوامش في صفحة واحدة: 1،2،3 ثم تتجدد في الصفحة الموالية
 const rMulti={...r,footnotes:[...r.footnotes,
  {id:'x1',anchor:r.footnotes[0].anchor,text:'هامش إضافي أول في نفس المطلب'},
  {id:'x2',anchor:r.footnotes[0].anchor,text:'هامش إضافي ثانٍ في نفس المطلب'}]};
 const mp=paginateResearch(rMulti);
 const multiPage=mp.find(pg=>(pg.footnotes||[]).length>=3);
-ok(!!multiPage&&JSON.stringify(multiPage.footnotes.map(f=>f.pageN))===JSON.stringify([1,2,3]),'same page footnotes numbered 1,2,3');
+ok(!!multiPage&&JSON.stringify(multiPage.footnotes.map(f=>f.pageN))===JSON.stringify(multiPage.footnotes.map((_,i)=>i+1)),'same page footnotes numbered 1,2,3...: '+multiPage.footnotes.map(f=>f.pageN).join(','));
 const afterMulti=mp.slice(mp.indexOf(multiPage)+1).find(pg=>(pg.footnotes||[]).length);
 ok(!!afterMulti&&afterMulti.footnotes[0].pageN===1,'next page numbering restarts at 1');
 const rDel={...r,footnotes:r.footnotes.filter((_,i)=>i!==2)};

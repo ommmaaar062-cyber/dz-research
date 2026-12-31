@@ -44,7 +44,11 @@ export const CURATED_BOOKS = {
   'منهجية':[
     {author:'موريس أنجرس',title:'منهجية البحث العلمي في العلوم الإنسانية',year:2006,publisher:'دار القصبة، الجزائر',type:'كتاب',verified:true},
     {author:'John W. Creswell',title:'Research Design',year:2018,publisher:'SAGE',type:'كتاب',verified:true},
-    {author:'Mark Saunders et al.',title:'Research Methods for Business Students',year:2019,publisher:'Pearson',type:'كتاب',verified:true}]
+    {author:'Mark Saunders et al.',title:'Research Methods for Business Students',year:2019,publisher:'Pearson',type:'كتاب',verified:true},
+    {author:'Uma Sekaran & Roger Bougie',title:'Research Methods for Business',year:2016,publisher:'Wiley',type:'كتاب',verified:true},
+    {author:'Alan Bryman',title:'Social Research Methods',year:2016,publisher:'Oxford University Press',type:'كتاب',verified:true},
+    {author:'Earl Babbie',title:'The Practice of Social Research',year:2016,publisher:'Cengage',type:'كتاب',verified:true},
+    {author:'Robert K. Yin',title:'Case Study Research and Applications',year:2018,publisher:'SAGE',type:'كتاب',verified:true}]
 };
 export const ASJP_JOURNALS = [
   {name:'المنصة الجزائرية للمجلات العلمية ASJP',url:'https://www.asjp.cerist.dz',field:'كل المجالات'},
@@ -68,6 +72,15 @@ export function curatedRefs(specialty, topic=''){
     const relevant = kws.some(k=>topic.includes(k));
     if(!relevant) base = [];
   }
-  // كتب المنهجية ذات صلة بكل بحث جامعي
-  return [...base, ...CURATED_BOOKS['منهجية']].map((r,i)=>({...r,id:'cur-'+i,source:'مرجع موثق'}));
+  // كتب المنهجية ذات صلة بكل بحث جامعي (أول ثلاثة في التحليل)
+  return [...base, ...CURATED_BOOKS['منهجية'].slice(0,3)].map((r,i)=>({...r,id:'cur-'+i,source:'مرجع موثق'}));
+}
+// مخزون موثق كامل لاستكمال مراجع البحث إلى 7–8 مراجع حقيقية عند الحاجة
+export function curatedPool(specialty, topic=''){
+  const relevant = curatedRefs(specialty, topic);
+  const rest = [...(CURATED_BOOKS[specialty]||[]), ...CURATED_BOOKS['منهجية']]
+    .map((r,i)=>({...r,id:'pool-'+i,source:'مرجع موثق'}));
+  const seen=new Set();
+  return [...relevant,...rest].filter(r=>{const k=(r.author+'|'+r.title).toLowerCase();
+    if(seen.has(k))return false; seen.add(k); return true;});
 }

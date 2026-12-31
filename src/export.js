@@ -3,9 +3,11 @@
 // - المقدمة في صفحة وحدها وبدون تهميش.
 // - خطة البحث في صفحة وحدها.
 // - كل مطلب يبدأ في صفحة جديدة (عنوان المبحث أعلى صفحة مطلبه الأول).
-// - التهميش أسفل كل صفحة، وترقيمه يتجدد كل صفحة: 1، 2، 3...
+// - التهميش في جميع صفحات المطالب (واستمرارها) أسفل الصفحة، وترقيمه يتجدد كل صفحة: 1، 2، 3...
+// - المقدمة نصف صفحة بلا أسئلة فرعية، مع إشكالية سؤال واحد حول البحث.
+// - مراجع البحث 7–8 مراجع حقيقية، قائمتها النهائية مرتبة أبجديًا.
 //   رقم مرتفع في النص يقابله نفس الرقم أسفل الصفحة نفسها.
-import { formatRef , sortRefsAlphabetical} from './engine.js';
+import { formatRef, formatFootnote, sortRefsAlphabetical, selectReferences } from './engine.js';
 
 export function ord(n){return ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن'][n-1]||String(n);}
 
@@ -46,7 +48,7 @@ export function researchBlocks(r){
   blocks.push({kind:'h1',section:'conclusion',text:'الخاتمة',pageBreakBefore:true});
   (r.conclusion||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'conclusion',text:p,key:`conclusion:${i}`}));
   blocks.push({kind:'h1',section:'references',text:'قائمة المراجع والمصادر',pageBreakBefore:true});
-  sortRefsAlphabetical(r.references).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
+  sortRefsAlphabetical(selectReferences(r.references, r.meta.specialty, r.meta.topic)).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
   return blocks;
 }
 
@@ -62,7 +64,7 @@ export function numberedFootnotes(r){
     if(f.anchor && f.anchor.startsWith('intro:')) return null; // المقدمة بدون تهميش
     let key=f.anchor && pos.has(f.anchor)?f.anchor:null;
     if(!key && paraKeys.length) key=paraKeys[Math.min(paraKeys.length-1, Math.floor(i*paraKeys.length/Math.max(1,(r.footnotes||[]).length)))];
-    return {id:f.id||('fn'+i), text:f.text||'', anchor:key, order:pos.get(key)??1e9, seq:i};
+    return {id:f.id||('fn'+i), text:f.text||'', anchor:key, refKey:f.refKey, order:pos.get(key)??1e9, seq:i};
   }).filter(f=>f && f.text.trim());
   list.sort((a,b)=>a.order-b.order || a.seq-b.seq);
   list.forEach((f,i)=>{ f.n=i+1; });
@@ -120,6 +122,28 @@ export function paginateResearch(r, measure){
     used+=lineH+(fnHeight(cur.footnotes)-fnHeight(cur.footnotes.slice(0,cur.footnotes.length-placed.length)));
   });
   flush();
+  // ضمان عمر: التهميش في جميع صفحات البحث — أي صفحة مطالب/خاتمة بلا هامش
+  // (صفحة استمرار مثلًا، أو بحث قديم) يُضاف لها هامش من مراجع البحث 7–8
+  // برقم مرتفع في آخر سطر محتوى فيها ونصه أسفل صفحتها، بترقيم يتجدد كل صفحة.
+  // الغلاف والمقدمة وخطة البحث وقائمة المراجع بلا تهميش.
+  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic);
+  if(refs.length){
+    const seen=new Set(); let prevKey=null; let cycle=0;
+    pages.forEach(pg=>{
+      (pg.footnotes||[]).forEach(f=>{ if(f.refKey){seen.add(f.refKey); prevKey=f.refKey;} cycle++; });
+      const contentLines=(pg.lines||[]).filter(l=>l.section==='matlab'||l.section==='conclusion');
+      if(contentLines.length && !(pg.footnotes||[]).length){
+        const ref=refs[cycle%refs.length]; cycle++;
+        const key=ref.id||(ref.author+'|'+ref.title);
+        const fn={id:'fn-page-'+cycle,anchor:null,refKey:key,pageN:1,
+          text:formatFootnote(ref,r.meta.citationStyle||'traditional',key===prevKey,seen.has(key))};
+        const line=contentLines[contentLines.length-1];
+        line.footnotes=[fn]; line.fnRefs=[1];
+        pg.footnotes=[fn];
+        seen.add(key); prevKey=key;
+      }
+    });
+  }
   pages.forEach(pg=>{ pg.footnoteLines=(pg.footnotes||[]).flatMap(f=>wrap(`${f.pageN}. ${f.text}`,PAGE.fnSize,false).map((t,i)=>({text:t,n:f.pageN,first:i===0}))); });
   return pages;
 }
