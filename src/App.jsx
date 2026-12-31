@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.2.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
+    <footer>DZ RESEARCH v1.3.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -235,6 +235,7 @@ function Editor({r:initial,save,notify}){
   const addFootnote=(anchor,label)=>{const text=prompt('نص الهامش (مرجع أو شرح) — سيظهر أسفل صفحة: '+label);
     if(text)setR(x=>({...x,footnotes:[...(x.footnotes||[]),{id:'fn'+Date.now(),text,anchor}]}));};
   const fnNumbered=numberedFootnotes(r);
+  const fnPageInfo=useMemo(()=>{const map={};paginateResearch(r).forEach((pg,pi)=>(pg.footnotes||[]).forEach(f=>{map[f.id]={page:pi+1,n:f.pageN};}));return map;},[r]);
   const searchRefs=async()=>{setSearching(true);setFound(await fetchReferences(refQuery,10));setSearching(false);};
   return(<section className="panel editor"><h2>محرر البحث</h2>
     <p className="muted">{r.wordCount} كلمة · حوالي {r.estimatedPages} صفحة · حفظ تلقائي على جهازك</p>
@@ -249,7 +250,7 @@ function Editor({r:initial,save,notify}){
     <Field label="عنوان البحث"><input value={r.analysis.title} onChange={e=>setR(x=>({...x,analysis:{...x.analysis,title:e.target.value}}))}/></Field>
     <h3>المقدمة</h3>
     <textarea rows={10} value={r.intro} onChange={e=>setR(x=>({...x,intro:e.target.value}))}/>
-    <div className="actions"><button onClick={()=>addFootnote('intro:0','المقدمة')}>+ هامش أسفل صفحة المقدمة</button></div>
+    <p className="muted">المقدمة في صفحة وحدها وبدون تهميش، وخطة البحث في صفحة وحدها بعدها، وكل مطلب يبدأ في صفحة جديدة.</p>
     {r.plan.map((b,bi)=>(<div key={b.id}><h3>المبحث {ord(bi+1)}: {b.title}</h3>
       {b.matalib.map((m,mi)=>(<div key={m.id} className="matlab-edit">
         <h4>المطلب {ord(mi+1)}: {m.title}</h4>
@@ -270,8 +271,8 @@ function Editor({r:initial,save,notify}){
     <textarea rows={8} value={r.conclusion} onChange={e=>setR(x=>({...x,conclusion:e.target.value}))}/>
     <div className="actions"><button onClick={()=>addFootnote('conclusion:0','الخاتمة')}>+ هامش أسفل صفحة الخاتمة</button></div>
     <h3>التهميش أسفل كل صفحة ({fnNumbered.length})</h3>
-    <p className="muted">كل هامش مربوط بفقرة: يظهر رقمه مرتفعًا في النص، ونصه أسفل الصفحة نفسها في المعاينة وPDF وWord. الترقيم تسلسلي ويعاد تلقائيًا عند الحذف أو التحرير.</p>
-    {fnNumbered.map(f=>(<div key={f.id} className="row"><span><sup>{f.n}</sup></span>
+    <p className="muted">مثل جامعات الجزائر: المقدمة بدون تهميش، وكل هامش مربوط بفقرة في مطلب — رقمه مرتفع في النص ونصه أسفل الصفحة نفسها، وترقيم التهميش يتجدد كل صفحة (1، 2، 3) في المعاينة وPDF وWord.</p>
+    {fnNumbered.map(f=>(<div key={f.id} className="row"><span>{fnPageInfo[f.id]?`صفحة ${fnPageInfo[f.id].page} · رقم ${fnPageInfo[f.id].n}`:''}</span>
       <input value={f.text} onChange={e=>setR(x=>({...x,footnotes:x.footnotes.map(ff=>(ff.id||'')===f.id?{...ff,text:e.target.value}:ff)}))}/>
       <button aria-label="حذف هامش" onClick={()=>setR(x=>({...x,footnotes:x.footnotes.filter(ff=>(ff.id||'')!==f.id)}))}><Icon d={I.trash} s={15}/></button></div>))}
     {!fnNumbered.length&&<p className="muted">لا هوامش بعد — أضف هامشًا من أزرار «+ هامش أسفل الصفحة» عند كل مطلب.</p>}
@@ -291,7 +292,7 @@ function Editor({r:initial,save,notify}){
       <Field label="تباعد الأسطر"><select value={fmt.spacing} onChange={e=>setFmt({...fmt,spacing:+e.target.value})}>
         <option value="1">1</option><option value="1.5">1.5</option><option value="2">2</option></select></Field>
     </div>
-    <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 أسفل كل صفحة برقم مرتفع في النص · هوامش 2.5 سم · ترقيم صفحات وهامش تسلسلي تلقائي في المعاينة وWord وPDF.</p>
+    <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 أسفل كل صفحة برقم مرتفع في النص وترقيم يتجدد كل صفحة (1، 2، 3) · مقدمة وحدها بلا تهميش · خطة وحدها · كل مطلب في صفحة · هوامش 2.5 سم · في المعاينة وWord وPDF.</p>
     <div className="actions">
       <button className="primary big" onClick={()=>exportDocx(r,fmt)}><Icon d={I.down}/> تصدير Word DOCX</button>
       <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تصدير PDF</button>
@@ -355,7 +356,8 @@ function Help(){return(<section className="panel"><h2>المساعدة</h2>
     <li><b>اكتب موضوع البحث</b> في «بحث جديد» مع جامعتك وتخصصك (اختياري).</li>
     <li><b>راجع التحليل</b>: العنوان، الإشكالية، الفرضيات، وخطة المباحث والمطالب — عدّل كل شيء قبل الموافقة. لا فصول أبدًا.</li>
     <li><b>اختر نوع البحث</b>: عادي 10 صفحات، مفصل 30 صفحة، أو عدد مخصص.</li>
-    <li><b>حرّر بحثك</b>: فقرات، جداول، اقتباسات، هوامش سفلية، ومراجع حقيقية من Crossref وOpenAlex.</li>
+    <li><b>حرّر بحثك</b>: فقرات، جداول، اقتباسات، ومراجع حقيقية من Crossref وOpenAlex.</li>
+    <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة في صفحة وحدها وبدون تهميش، خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص.</li>
     <li><b>صدّر</b> Word DOCX قابلًا للتحرير أو PDF جاهزًا للطباعة بتنسيق جامعي.</li>
   </ol>
   <div className="notice">الجودة الأكاديمية: لا مراجع مخترعة، لا أرقام صفحات مخترعة، لا حشو بالتكرار. راجع بحثك دائمًا مع أستاذك قبل التسليم، واعتبر المحتوى المولّد مسودة للانطلاق لا بديلًا عن عملك العلمي.</div>

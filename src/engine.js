@@ -231,11 +231,16 @@ export function generateResearch(meta, analysis, plan, pages){
   // (رقم مرتفع في النص يقابله الهامش أسفل صفحته) وتوزع على المطالب
   const refs=analysis.references||[];
   const footnotes=[];
+  // المقدمة بدون تهميش: الهوامش في المطالب فقط، بالتهميش التقليدي الجزائري
+  // مع «المرجع نفسه» عند التكرار المباشر و«مرجع سابق» عند العودة لمرجع مذكور
   if(refs.length){
-    footnotes.push({id:'fn-intro',anchor:'intro:0',text:formatRef(refs[0],meta.citationStyle||'traditional')});
+    const seen=new Set(); let prevKey=null;
     flat.forEach(({m},i)=>{
-      const ref=refs[(i+1)%refs.length];
-      footnotes.push({id:'fn-'+m.id,anchor:`matlab:${m.id}:0`,text:formatRef(ref,meta.citationStyle||'traditional')});
+      const ref=refs[i%refs.length];
+      const key=ref.id||(ref.author+'|'+ref.title);
+      footnotes.push({id:'fn-'+m.id,anchor:`matlab:${m.id}:0`,refKey:key,
+        text:formatFootnote(ref,meta.citationStyle||'traditional',key===prevKey,seen.has(key))});
+      seen.add(key); prevKey=key;
     });
   }
   const research = {
@@ -346,13 +351,14 @@ export async function fetchReferences(query, limit=10, specialty=''){
   const results=[]; const q=encodeURIComponent(query);
   const rows = Math.max(limit*3, 20);
   try{
-    const res = await fetch(`https://api.crossref.org/works?query=${q}&rows=${rows}&select=title,author,published,container-title,DOI,volume,issue,page,type`);
+    const res = await fetch(`https://api.crossref.org/works?query=${q}&rows=${rows}&select=title,author,published,container-title,DOI,volume,issue,page,type,publisher,publisher-location`);
     if(res.ok){ const data=await res.json();
       (data.message.items||[]).forEach(it=>{
         const title=(it.title||[])[0]; if(!title) return;
         const author=(it.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join(' & ');
         const year=it.published?.['date-parts']?.[0]?.[0];
         results.push({id:'cr-'+it.DOI,author:author||'غير مذكور',title,year:year||'',journal:(it['container-title']||[])[0]||'',
+          publisher:it.publisher||'',place:it['publisher-location']||'',
           volume:it.volume||'',issue:it.issue||'',pages:it.page||'',doi:it.DOI||'',
           url:it.DOI?`https://doi.org/${it.DOI}`:'',type:it.type==='journal-article'?'مقال':'مرجع',
           verified:!!(author&&year&&it.DOI),source:'Crossref'});
@@ -379,15 +385,35 @@ export async function fetchReferences(query, limit=10, specialty=''){
 }
 export function formatRef(ref, style='traditional'){
   const a=ref.author||'', t=ref.title||'', y=ref.year||'', j=ref.journal||ref.publisher||'';
-  const vol=ref.volume?`، مجلد ${ref.volume}`:'', iss=ref.issue?`، عدد ${ref.issue}`:'';
-  const pg=ref.pages?`، ص ${ref.pages}`:'';
   switch(style){
     case 'apa': return `${a} (${y}). ${t}. ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, ${ref.pages}`:''}.${ref.doi?` https://doi.org/${ref.doi}`:''}`;
     case 'chicago': return `${a}. "${t}." ${j}${ref.volume?` ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''} (${y})${ref.pages?`: ${ref.pages}`:''}.`;
     case 'harvard': return `${a} (${y}) '${t}', ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, pp. ${ref.pages}`:''}.`;
     case 'mla': return `${a}. "${t}." ${j}${ref.volume?`, vol. ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''}, ${y}${ref.pages?`, pp. ${ref.pages}`:''}.`;
-    default: return `${a}، ${t}${j?`، ${j}`:''}${vol}${iss}${y?`، ${y}`:''}${pg}.`;
+    default: {
+      // التهميش التقليدي مثل جامعات الجزائر:
+      // المؤلف، عنوان الكتاب/المقال، دار النشر/المجلة، مكان النشر، السنة، ص. X
+      // (ص. تُذكر فقط إذا تحققنا من الصفحة، ولا تُخترع أبدًا)
+      const parts=[a,t];
+      if(ref.journal) parts.push(ref.journal);
+      else if(ref.publisher) parts.push(ref.publisher);
+      if(ref.place) parts.push(ref.place);
+      if(y) parts.push(String(y));
+      if(ref.volume) parts.push(`المجلد ${ref.volume}`);
+      if(ref.issue) parts.push(`العدد ${ref.issue}`);
+      if(ref.pages) parts.push(`ص. ${ref.pages}`);
+      return parts.filter(Boolean).join('، ')+'.';
+    }
   }
+}
+// هامش واحد بالطريقة الجزائرية: تكرار مباشر = «المرجع نفسه»،
+// عودة لمرجع سبق ذكره = «المؤلف، مرجع سابق» (مع ص. فقط إن تحققت)
+export function formatFootnote(ref, style='traditional', isIbid=false, seenBefore=false){
+  if(style!=='traditional') return formatRef(ref,style);
+  const pg=ref.pages?`، ص. ${ref.pages}`:'';
+  if(isIbid) return `المرجع نفسه${pg}.`;
+  if(seenBefore) return `${ref.author||''}، مرجع سابق${pg}.`;
+  return formatRef(ref,style);
 }
 export function rephraseLocal(text){
   const swaps=[['يُعدّ','يُعتبر'],['من خلال','عبر'],['لذلك','وعليه'],['كما أن','إضافة إلى أن'],['يهدف','يرمي'],['تتجلى','تظهر'],['أبرزها','من أهمها'],['غير أن','إلا أن']];

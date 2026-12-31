@@ -1,4 +1,4 @@
-import {analyzeTopic,generateResearch,proposePlan,formatRef,parseTopic,filterRelevantRefs} from '../src/engine.js';
+import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,parseTopic,filterRelevantRefs} from '../src/engine.js';
 import {curatedRefs} from '../src/data.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
@@ -44,40 +44,91 @@ ok(curatedRefs('التسويق',meta.topic).some(x=>x.author.includes('Kotler'))
 ok(!curatedRefs('التسويق','دور الذكاء الاصطناعي في تطوير التعليم الجامعي في الجزائر').some(x=>x.author.includes('Kotler')),'curated marketing dropped when irrelevant');
 ok(a.references.every(x=>x.verified),'curated refs verified');
 ok(formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson'},'apa').includes('(2016)'),'APA format');
-ok(!formatRef({author:'A',title:'T',year:2020},'traditional').includes('ص '),'no invented pages');
+ok(!formatRef({author:'A',title:'T',year:2020},'traditional').includes('ص.'),'no invented pages');
+// التهميش التقليدي الجزائري: المؤلف، العنوان، دار النشر، مكان النشر، السنة، ص. X
+const dzFn=formatRef({author:'موريس أنجرس',title:'منهجية البحث العلمي',publisher:'دار القصبة',place:'الجزائر',year:2006,pages:'25'},'traditional');
+ok(dzFn==='موريس أنجرس، منهجية البحث العلمي، دار القصبة، الجزائر، 2006، ص. 25.','Algerian footnote style: '+dzFn);
+ok(formatFootnote({author:'أ',title:'ب'},'traditional',true,false)==='المرجع نفسه.','ibid المرجع نفسه');
+ok(formatFootnote({author:'موريس أنجرس',title:'ب'},'traditional',false,true)==='موريس أنجرس، مرجع سابق.','مرجع سابق');
 const {Document,Packer,Paragraph,TextRun,FootnoteReferenceRun}=await import('docx');
 const doc=new Document({footnotes:{1:{children:[new Paragraph('هامش تجريبي')]}},sections:[{children:[new Paragraph({children:[new TextRun('نص'),new FootnoteReferenceRun(1)]})]}]});
 const buf=await Packer.toBuffer(doc);
 ok(buf.length>1000,'docx with footnotes generated '+buf.length+' bytes');
-// التهميش أسفل كل صفحة + ترقيم مرتفع في النص
-ok(r.footnotes.length>=10,'generated footnotes anchored: '+r.footnotes.length);
+// قواعد عمر: مقدمة وحدها بلا تهميش، خطة وحدها، كل مطلب صفحة، تهميش يتجدد كل صفحة
+ok(r.footnotes.length>=9,'generated footnotes in matalib: '+r.footnotes.length);
+ok(r.footnotes.every(f=>!f.anchor.startsWith('intro:')),'no footnotes anchored in introduction');
 const nf=numberedFootnotes(r);
-ok(nf.every((f,i)=>f.n===i+1),'footnote numbers sequential 1..N');
+ok(nf.every(f=>!String(f.anchor).startsWith('intro:')),'numberedFootnotes excludes intro');
+// بحث قديم بهامش في المقدمة: لا يظهر
+const rOld={...r,footnotes:[{id:'old-intro',anchor:'intro:0',text:'هامش مقدمة قديم'},...r.footnotes]};
+ok(!numberedFootnotes(rOld).some(f=>f.text.includes('قديم')),'legacy intro footnote dropped');
 const pages=paginateResearch(r);
-let fnPages=0, fnTotal=0, mismatch=0;
+const pageText=pg=>(pg.lines||[]).map(l=>l.text).join(' ');
+ok(pages[0].section==='cover','page1 cover');
+const introPages=pages.filter(pg=>pg.section==='intro');
+ok(introPages.length>=1&&pageText(introPages[0]).includes('المقدمة'),'introduction starts own page');
+ok(introPages.every(pg=>!(pg.footnotes||[]).length&&pg.lines.every(l=>!(l.fnRefs||[]).length)),'introduction pages have NO footnotes');
+const planIdx=pages.findIndex(pg=>pg.section==='plan');
+ok(planIdx>0&&pageText(pages[planIdx]).includes('خطة البحث'),'plan on own page');
+ok(pages[planIdx].lines.every(l=>l.section==='plan'),'plan page contains only plan');
+ok(pages[planIdx-1].section==='intro','plan starts after intro pages');
+// كل مطلب يبدأ في صفحة جديدة
+const matlabIds=r.plan.flatMap(b=>b.matalib.map(m=>m.id));
+let matlabStartsOk=true;
+matlabIds.forEach(id=>{
+  const firstPage=pages.find(pg=>pg.lines.some(l=>l.matlabId===id));
+  if(!firstPage||!firstPage.lines.some(l=>l.matlabId===id&&l.text.startsWith('المطلب')))matlabStartsOk=false;
+  // لا مطلب آخر قبله في نفس الصفحة
+  const firstLineIdx=firstPage?firstPage.lines.findIndex(l=>l.matlabId===id):-1;
+  if(firstPage&&firstPage.lines.slice(0,firstLineIdx).some(l=>l.matlabId&&l.matlabId!==id))matlabStartsOk=false;
+});
+ok(matlabStartsOk,'each matlab starts on a fresh page ('+matlabIds.length+' matalib)');
+ok(pages.some(pg=>pg.section==='conclusion'&&pageText(pg).includes('الخاتمة')),'conclusion own page');
+ok(pages.some(pg=>pg.section==='references'&&pageText(pg).includes('قائمة المراجع')),'references own page');
+// ترقيم التهميش يتجدد كل صفحة 1,2,3 + الرقم المرتفع يطابق أسفل صفحته
+let fnPages=0, fnTotal=0, mismatch=0, restartOk=true;
 pages.forEach(pg=>{
   const refsOnPage=pg.lines.flatMap(l=>l.fnRefs||[]);
-  const fnsOnPage=(pg.footnotes||[]).map(f=>f.n);
+  const fnsOnPage=(pg.footnotes||[]).map(f=>f.pageN);
   if(fnsOnPage.length)fnPages++;
   fnTotal+=fnsOnPage.length;
   if(JSON.stringify(refsOnPage)!==JSON.stringify(fnsOnPage))mismatch++;
+  if(JSON.stringify(fnsOnPage)!==JSON.stringify(fnsOnPage.map((_,i)=>i+1)))restartOk=false;
   if(fnsOnPage.length&&!(pg.footnoteLines||[]).length)mismatch++;
+  (pg.footnoteLines||[]).filter(fl=>fl.first).forEach((fl,i)=>{ if(!fl.text.startsWith((i+1)+'. '))restartOk=false; });
 });
 ok(mismatch===0,'every superscript ref matches footnote at bottom of SAME page');
+ok(restartOk,'footnote numbering restarts 1,2,3 on every page');
 ok(fnTotal===nf.length,'all footnotes placed on pages: '+fnTotal+'/'+nf.length);
-ok(fnPages>=3,'footnotes spread across pages, not last page only: '+fnPages+' pages with footnotes / '+pages.length);
-// إعادة ترقيم بعد حذف هامش
+ok(fnPages>=3,'footnotes spread across pages: '+fnPages+' pages with footnotes / '+pages.length+' total pages');
+console.log('pages: total='+pages.length+' intro='+introPages.length+' plan@'+(planIdx+1));
+// عدة هوامش في صفحة واحدة: 1،2،3 ثم تتجدد في الصفحة الموالية
+const rMulti={...r,footnotes:[...r.footnotes,
+ {id:'x1',anchor:r.footnotes[0].anchor,text:'هامش إضافي أول في نفس المطلب'},
+ {id:'x2',anchor:r.footnotes[0].anchor,text:'هامش إضافي ثانٍ في نفس المطلب'}]};
+const mp=paginateResearch(rMulti);
+const multiPage=mp.find(pg=>(pg.footnotes||[]).length>=3);
+ok(!!multiPage&&JSON.stringify(multiPage.footnotes.map(f=>f.pageN))===JSON.stringify([1,2,3]),'same page footnotes numbered 1,2,3');
+const afterMulti=mp.slice(mp.indexOf(multiPage)+1).find(pg=>(pg.footnotes||[]).length);
+ok(!!afterMulti&&afterMulti.footnotes[0].pageN===1,'next page numbering restarts at 1');
 const rDel={...r,footnotes:r.footnotes.filter((_,i)=>i!==2)};
 ok(numberedFootnotes(rDel).every((f,i)=>f.n===i+1),'renumbering after delete');
-// DOCX: حواشي حقيقية مرجعية في النص
+// DOCX: حواشي حقيقية + فواصل صفحات + ترقيم يتجدد كل صفحة
 const blob=await buildDocx(r);
 const buf2=Buffer.from(await blob.arrayBuffer());
 ok(buf2.length>5000,'buildDocx generated '+buf2.length+' bytes');
-import {execSync} from 'child_process'; import {writeFileSync} from 'fs';
-writeFileSync('/tmp/dzr-test.docx',buf2);
-const docXml=execSync('python3 -c "import zipfile,sys;z=zipfile.ZipFile(\'/tmp/dzr-test.docx\');print(z.namelist());print(z.read(\'word/document.xml\').decode().count(\'footnoteReference\'));print(z.read(\'word/footnotes.xml\').decode().count(\'<w:footnote \'))"').toString();
-console.log(docXml.trim().split('\n').slice(-2).join(' | '));
-const [refCount,fnCount]=docXml.trim().split('\n').slice(-2).map(Number);
+const JSZip=(await import('jszip')).default;
+const zip=await JSZip.loadAsync(buf2);
+const docXmlStr=await zip.file('word/document.xml').async('string');
+const fnXmlStr=await zip.file('word/footnotes.xml').async('string');
+const refCount=(docXmlStr.match(/footnoteReference/g)||[]).length;
+const fnCount=(fnXmlStr.match(/<w:footnote /g)||[]).length;
+const pbCount=(docXmlStr.match(/pageBreakBefore/g)||[]).length;
+console.log([refCount,fnCount,pbCount].join(' | '));
 ok(refCount===nf.length,'DOCX superscript footnote refs in text: '+refCount);
 ok(fnCount>=nf.length,'DOCX true footnotes.xml entries: '+fnCount);
+ok(pbCount>=12,'DOCX pageBreakBefore count (intro/plan/each matlab/conclusion/refs): '+pbCount);
+ok(docXmlStr.includes('<w:footnotePr><w:numRestart w:val="eachPage"/></w:footnotePr>'),'DOCX footnotePr numRestart=eachPage present');
+const sect=docXmlStr.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/)[0];
+ok(sect.indexOf('footnotePr')>-1&&sect.indexOf('footnotePr')<sect.indexOf('pgSz'),'DOCX footnotePr before pgSz in sectPr (schema order)');
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);

@@ -1,56 +1,69 @@
 // DZ RESEARCH — تصدير DOCX بحواشي سفلية حقيقية وPDF/معاينة A4
-// التهميش أسفل كل صفحة: رقم مرجعي مرتفع (superscript) في النص يقابله
-// نفس الرقم في هامش أسفل الصفحة نفسها، بترقيم تسلسلي يعاد تلقائيًا عند التحرير.
+// قواعد عمر (مثل جامعات الجزائر):
+// - المقدمة في صفحة وحدها وبدون تهميش.
+// - خطة البحث في صفحة وحدها.
+// - كل مطلب يبدأ في صفحة جديدة (عنوان المبحث أعلى صفحة مطلبه الأول).
+// - التهميش أسفل كل صفحة، وترقيمه يتجدد كل صفحة: 1، 2، 3...
+//   رقم مرتفع في النص يقابله نفس الرقم أسفل الصفحة نفسها.
 import { formatRef } from './engine.js';
 
 export function ord(n){return ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن'][n-1]||String(n);}
 
-// كل فقرة لها مفتاح ثابت يربطها بهوامشها: intro:0 / matlab:<id>:0 / far3:<id>:0 / conclusion:0
+// كل فقرة لها مفتاح ثابت يربطها بهوامشها: matlab:<id>:0 / far3:<id>:0 / conclusion:0
+// pageBreakBefore: بداية صفحة جديدة (مقدمة، خطة، كل مطلب، خاتمة، مراجع)
 export function researchBlocks(r){
   const blocks=[];
-  blocks.push({kind:'cover',lines:[
+  blocks.push({kind:'cover',section:'cover',lines:[
     'الجمهورية الجزائرية الديمقراطية الشعبية','وزارة التعليم العالي والبحث العلمي',
     r.meta.university||'', r.meta.faculty||'', r.meta.department||'',
     '', r.analysis.title, '', r.meta.module?`مقياس: ${r.meta.module}`:'',
     r.meta.student?`إعداد الطالب: ${r.meta.student}`:'إعداد الطالب: ....................',
     r.meta.supervisor?`إشراف الأستاذ: ${r.meta.supervisor}`:'إشراف الأستاذ: ....................',
     r.meta.year||'السنة الجامعية: 2026 / 2027']});
-  blocks.push({kind:'h1',text:'المقدمة'});
-  (r.intro||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',text:p,key:`intro:${i}`}));
-  blocks.push({kind:'h1',text:'خطة البحث'});
-  r.plan.forEach((b,i)=>{ blocks.push({kind:'p',text:`المبحث ${ord(i+1)}: ${b.title}`});
-    b.matalib.forEach((m,j)=>blocks.push({kind:'p',text:`المطلب ${ord(j+1)}: ${m.title}`})); });
+  // المقدمة: صفحة وحدها، بدون تهميش
+  blocks.push({kind:'h1',section:'intro',text:'المقدمة',pageBreakBefore:true});
+  (r.intro||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'intro',text:p,key:`intro:${i}`}));
+  // خطة البحث: صفحة وحدها
+  blocks.push({kind:'h1',section:'plan',text:'خطة البحث',pageBreakBefore:true});
+  blocks.push({kind:'p',section:'plan',text:'مقدمة'});
+  r.plan.forEach((b,i)=>{ blocks.push({kind:'p',section:'plan',text:`المبحث ${ord(i+1)}: ${b.title}`});
+    b.matalib.forEach((m,j)=>{ blocks.push({kind:'p',section:'plan',text:`المطلب ${ord(j+1)}: ${m.title}`});
+      (m.furou||[]).forEach((f,k)=>blocks.push({kind:'p',section:'plan',text:`الفرع ${ord(k+1)}: ${f.title}`})); }); });
+  blocks.push({kind:'p',section:'plan',text:'خاتمة'});
+  blocks.push({kind:'p',section:'plan',text:'قائمة المراجع والمصادر'});
+  // كل مطلب في صفحة وحدها: عنوان المبحث أعلى صفحة مطلبه الأول
   r.plan.forEach((b,i)=>{
-    blocks.push({kind:'h1',text:`المبحث ${ord(i+1)}: ${b.title}`});
     b.matalib.forEach((m,j)=>{
-      blocks.push({kind:'h2',text:`المطلب ${ord(j+1)}: ${m.title}`});
-      (m.content||'').split('\n\n').filter(Boolean).forEach((p,pi)=>blocks.push({kind:'p',text:p,key:`matlab:${m.id}:${pi}`}));
+      if(j===0) blocks.push({kind:'h1',section:'mabhath',text:`المبحث ${ord(i+1)}: ${b.title}`,pageBreakBefore:true});
+      blocks.push({kind:'h2',section:'matlab',matlabId:m.id,text:`المطلب ${ord(j+1)}: ${m.title}`,pageBreakBefore:j>0});
+      (m.content||'').split('\n\n').filter(Boolean).forEach((p,pi)=>blocks.push({kind:'p',section:'matlab',matlabId:m.id,text:p,key:`matlab:${m.id}:${pi}`}));
       (m.furou||[]).forEach((f,k)=>{
-        blocks.push({kind:'h3',text:`الفرع ${ord(k+1)}: ${f.title}`});
-        (f.content||'').split('\n\n').filter(Boolean).forEach((p,pi)=>blocks.push({kind:'p',text:p,key:`far3:${f.id}:${pi}`}));
+        blocks.push({kind:'h3',section:'matlab',matlabId:m.id,text:`الفرع ${ord(k+1)}: ${f.title}`});
+        (f.content||'').split('\n\n').filter(Boolean).forEach((p,pi)=>blocks.push({kind:'p',section:'matlab',matlabId:m.id,text:p,key:`far3:${f.id}:${pi}`}));
       });
     });
   });
-  blocks.push({kind:'h1',text:'الخاتمة'});
-  (r.conclusion||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',text:p,key:`conclusion:${i}`}));
-  blocks.push({kind:'h1',text:'قائمة المراجع والمصادر'});
-  (r.references||[]).forEach((ref,i)=>blocks.push({kind:'ref',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
+  blocks.push({kind:'h1',section:'conclusion',text:'الخاتمة',pageBreakBefore:true});
+  (r.conclusion||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'conclusion',text:p,key:`conclusion:${i}`}));
+  blocks.push({kind:'h1',section:'references',text:'قائمة المراجع والمصادر',pageBreakBefore:true});
+  (r.references||[]).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
   return blocks;
 }
 
-// ترتيب الهوامش حسب موضع مرجعها في النص وترقيمها تسلسليًا 1..N (يعاد عند أي تحرير/حذف)
-// هامش بلا مرساة (بحوث قديمة) يوزع على فقرات المتن بالتساوي حتى يظهر أسفل صفحته.
+// ترتيب الهوامش حسب موضع مرجعها في النص. المقدمة بدون تهميش: أي هامش
+// مرسًى في المقدمة (بحوث قديمة) لا يُعرض ولا يُصدَّر. الرقم المعروض يتجدد
+// كل صفحة ويُحسب عند التقسيم إلى صفحات (pageN)، وn هنا ترتيب داخلي فقط
+// (معرّف الحاشية في Word). هامش بلا مرساة يوزع على فقرات المتن.
 export function numberedFootnotes(r){
   const blocks=researchBlocks(r);
   const pos=new Map(); blocks.forEach((b,i)=>{ if(b.key) pos.set(b.key,i); });
-  const paraKeys=blocks.filter(b=>b.key && !b.key.startsWith('intro:') ).map(b=>b.key);
-  const introKeys=blocks.filter(b=>b.key && b.key.startsWith('intro:')).map(b=>b.key);
-  const anchors=introKeys.length?[...introKeys.slice(0,1),...paraKeys]:paraKeys;
+  const paraKeys=blocks.filter(b=>b.key && !b.key.startsWith('intro:')).map(b=>b.key);
   const list=(r.footnotes||[]).map((f,i)=>{
+    if(f.anchor && f.anchor.startsWith('intro:')) return null; // المقدمة بدون تهميش
     let key=f.anchor && pos.has(f.anchor)?f.anchor:null;
-    if(!key && anchors.length) key=anchors[Math.min(anchors.length-1, Math.floor(i*anchors.length/Math.max(1,(r.footnotes||[]).length)))];
+    if(!key && paraKeys.length) key=paraKeys[Math.min(paraKeys.length-1, Math.floor(i*paraKeys.length/Math.max(1,(r.footnotes||[]).length)))];
     return {id:f.id||('fn'+i), text:f.text||'', anchor:key, order:pos.get(key)??1e9, seq:i};
-  }).filter(f=>f.text.trim());
+  }).filter(f=>f && f.text.trim());
   list.sort((a,b)=>a.order-b.order || a.seq-b.seq);
   list.forEach((f,i)=>{ f.n=i+1; });
   return list;
@@ -61,8 +74,9 @@ export function footnotesByKey(r){
   return map;
 }
 
-// تقسيم البحث إلى صفحات A4: كل صفحة {lines, footnotes} وهوامشها هي هوامش
-// المراجع المرتفعة الظاهرة في تلك الصفحة نفسها، مع حجز مساحتها أسفل الصفحة.
+// تقسيم البحث إلى صفحات A4 مع فواصل الصفحات الإلزامية، وترقيم تهميش
+// يتجدد كل صفحة (1،2،3). كل صفحة {lines, footnotes, section} وهوامشها هي
+// هوامش المراجع المرتفعة الظاهرة في تلك الصفحة نفسها، محجوزة المساحة أسفلها.
 // measure(text,size,bold)->width بالبكسل؛ الافتراضي تقدير حروف للمعاينة/الاختبار.
 export const PAGE={W:1240,H:1754,M:150,lineH:52,fnLineH:34,fnSize:23,bodySize:32};
 export function paginateResearch(r, measure){
@@ -76,33 +90,37 @@ export function paginateResearch(r, measure){
     if(cur)out.push(cur); return out.length?out:[''];
   };
   const byKey=footnotesByKey(r);
-  // أسطر المتن مع أرقام الهوامش على آخر سطر من الفقرة المرساة
   const lines=[];
   researchBlocks(r).forEach(b=>{
-    if(b.kind==='cover'){ lines.push({cover:b.lines}); return; }
+    if(b.kind==='cover'){ lines.push({cover:b.lines,section:'cover'}); return; }
     const size=b.kind==='h1'?40:b.kind==='h2'?36:b.kind==='h3'?32:PAGE.bodySize;
     const bold=b.kind.startsWith('h');
-    if(b.kind==='h1') lines.push({text:'',size:20,bold:false});
     const wrapped=wrap(b.text,size,bold);
     wrapped.forEach((t,i)=>{
       const fns=(i===wrapped.length-1 && b.key)?(byKey.get(b.key)||[]):[];
-      lines.push({text:t,size,bold,align:'right',fnRefs:fns.map(f=>f.n),footnotes:fns});
+      lines.push({text:t,size,bold,align:'right',section:b.section,matlabId:b.matlabId,
+        breakBefore:!!b.pageBreakBefore && i===0, footnotes:fns});
     });
   });
-  const fnHeight=fns=>fns.length? 26 + fns.reduce((s,f)=>s+wrap(`${f.n}. ${f.text}`,PAGE.fnSize,false).length*fnLineH,0) : 0;
-  const usable=H-2*M-70; // مساحة المتن + الهوامش (دون رقم الصفحة)
-  const pages=[]; let cur={lines:[],footnotes:[]}; let used=0;
-  const flush=()=>{ if(cur.lines.length||cur.footnotes.length)pages.push(cur); cur={lines:[],footnotes:[]}; used=0; };
+  const fnHeight=fns=>fns.length? 26 + fns.reduce((s,f)=>s+wrap(`${f.pageN||1}. ${f.text}`,PAGE.fnSize,false).length*fnLineH,0) : 0;
+  const usable=H-2*M-70;
+  const pages=[]; let cur={lines:[],footnotes:[],section:null}; let used=0;
+  const flush=()=>{ if(cur.lines.length||cur.footnotes.length)pages.push(cur); cur={lines:[],footnotes:[],section:null}; used=0; };
   lines.forEach(l=>{
-    if(l.cover){ flush(); pages.push({cover:l.cover,lines:[],footnotes:[]}); return; }
+    if(l.cover){ flush(); pages.push({cover:l.cover,lines:[],footnotes:[],section:'cover'}); return; }
+    if(l.breakBefore) flush(); // صفحة جديدة: مقدمة/خطة/مطلب/خاتمة/مراجع
     const addFns=l.footnotes||[];
     const need=lineH + (fnHeight([...cur.footnotes,...addFns])-fnHeight(cur.footnotes));
     if(cur.lines.length && used+need>usable) flush();
-    cur.lines.push(l); cur.footnotes.push(...addFns); used+=lineH+(fnHeight(cur.footnotes)-fnHeight(cur.footnotes.slice(0,cur.footnotes.length-addFns.length)));
+    // ترقيم التهميش يتجدد كل صفحة: 1، 2، 3 داخل هذه الصفحة فقط
+    const placed=addFns.map((f,k)=>({...f,pageN:cur.footnotes.length+k+1}));
+    const line={...l,footnotes:placed,fnRefs:placed.map(f=>f.pageN)};
+    if(!cur.section) cur.section=l.section;
+    cur.lines.push(line); cur.footnotes.push(...placed);
+    used+=lineH+(fnHeight(cur.footnotes)-fnHeight(cur.footnotes.slice(0,cur.footnotes.length-placed.length)));
   });
   flush();
-  // لفّ نصوص هوامش كل صفحة بخط التهميش 10
-  pages.forEach(pg=>{ pg.footnoteLines=(pg.footnotes||[]).flatMap(f=>wrap(`${f.n}. ${f.text}`,PAGE.fnSize,false).map((t,i)=>({text:t,n:f.n,first:i===0}))); });
+  pages.forEach(pg=>{ pg.footnoteLines=(pg.footnotes||[]).flatMap(f=>wrap(`${f.pageN}. ${f.text}`,PAGE.fnSize,false).map((t,i)=>({text:t,n:f.pageN,first:i===0}))); });
   return pages;
 }
 
@@ -112,21 +130,23 @@ export async function buildDocx(r, fmt={}){
   const rtl = (r.meta.language||'ar')==='ar';
   const byKey=footnotesByKey(r);
   const numbered=numberedFootnotes(r);
-  // حواشي حقيقية: Word يضعها أسفل الصفحة التي فيها الرقم المرتفع، خط 10 (20 نصف نقطة)
+  // حواشي حقيقية أسفل كل صفحة، خط 10 (20 نصف نقطة)؛ الترقيم يتجدد كل صفحة
+  // عبر w:footnotePr/w:numRestart=eachPage في sectPr (يُحقن بعد التوليد).
   const footnotes={};
   numbered.forEach(f=>{ footnotes[f.n]={children:[new Paragraph({
     children:[new TextRun({text:f.text,size:20,font:fmt.font||'Traditional Arabic'})],
     bidirectional:rtl,alignment:rtl?AlignmentType.RIGHT:AlignmentType.LEFT})]}; });
   const paras=[];
-  const P=(text,size=28,bold=false,align,fnRefs=[])=>new Paragraph({
+  const P=(text,size=28,bold=false,align,fnRefs=[],pageBreakBefore=false)=>new Paragraph({
     children:[new TextRun({text,size,bold,font:fmt.font||'Traditional Arabic'}),
       ...fnRefs.map(n=>new FootnoteReferenceRun(n))],
     alignment:align||(rtl?AlignmentType.RIGHT:AlignmentType.LEFT), bidirectional:rtl,
+    pageBreakBefore,
     spacing:{line:Math.round(240*(fmt.spacing||1.5)),after:120}});
   researchBlocks(r).forEach(b=>{
-    if(b.kind==='cover'){ b.lines.forEach((l,i)=>paras.push(P(l,i===5?36:28,i===5,AlignmentType.CENTER))); paras.push(P('',28)); }
-    else if(b.kind==='h1') paras.push(P(b.text,32,true));
-    else if(b.kind==='h2') paras.push(P(b.text,30,true));
+    if(b.kind==='cover'){ b.lines.forEach((l,i)=>paras.push(P(l,i===5?36:28,i===5,AlignmentType.CENTER))); }
+    else if(b.kind==='h1') paras.push(P(b.text,32,true,undefined,[],!!b.pageBreakBefore));
+    else if(b.kind==='h2') paras.push(P(b.text,30,true,undefined,[],!!b.pageBreakBefore));
     else if(b.kind==='h3') paras.push(P(b.text,28,true));
     else paras.push(P(b.text,28,false,undefined,(byKey.get(b.key)||[]).map(f=>f.n)));
   });
@@ -137,7 +157,23 @@ export async function buildDocx(r, fmt={}){
       footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,
         children:[new TextRun({children:[PageNumber.CURRENT],size:20})]})]})},
       children:paras}]});
-  return Packer.toBlob(doc);
+  const blob=await Packer.toBlob(doc);
+  return injectFootnoteRestart(blob);
+}
+// حقن ترقيم التهميش المتجدد كل صفحة في word/document.xml داخل sectPr
+export async function injectFootnoteRestart(blob){
+  const JSZip=(await import('jszip')).default;
+  const zip=await JSZip.loadAsync(await blob.arrayBuffer());
+  const file=zip.file('word/document.xml');
+  if(!file) return blob;
+  let xml=await file.async('string');
+  if(!xml.includes('numRestart')){
+    const fnPr='<w:footnotePr><w:numRestart w:val="eachPage"/></w:footnotePr>';
+    // ترتيب CT_SectPr: بعد header/footerReference وقبل type/pgSz
+    xml=xml.replace(/(<w:sectPr[^>]*>(?:<w:(?:header|footer)Reference[^>]*\/>)*)/,'$1'+fnPr);
+  }
+  zip.file('word/document.xml',xml);
+  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
 export async function exportDocx(r, fmt={}){
   download(await buildDocx(r,fmt), `${safeName(r.analysis.title)}.docx`);
@@ -166,7 +202,7 @@ export async function exportPdf(r, fmt={}){
       pg.lines.forEach(l=>{
         ctx.font=`${l.bold?'bold ':''}${l.size}px "Traditional Arabic", Arial, sans-serif`;
         ctx.textAlign='right'; ctx.fillText(l.text,W-M,y);
-        // أرقام مرجعية مرتفعة (superscript) مباشرة بعد نهاية سطر الفقرة
+        // رقم مرتفع في النص، يتجدد كل صفحة (1،2،3)
         if(l.fnRefs&&l.fnRefs.length){
           const tw=measure(l.text,l.size,l.bold);
           ctx.font=`bold 20px Arial, sans-serif`; ctx.textAlign='right';
@@ -174,7 +210,7 @@ export async function exportPdf(r, fmt={}){
         }
         y+=lineH;
       });
-      // التهميش أسفل هذه الصفحة: خط فاصل ثم هوامشها مرقمة بخط 10
+      // التهميش أسفل هذه الصفحة بترقيمها الخاص: خط فاصل ثم هوامشها بخط 10
       if(pg.footnoteLines&&pg.footnoteLines.length){
         const top=H-M-20-pg.footnoteLines.length*fnLineH;
         ctx.strokeStyle='#333'; ctx.lineWidth=2; ctx.beginPath();
