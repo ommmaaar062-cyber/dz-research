@@ -1,4 +1,4 @@
-import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences} from '../src/engine.js';
+import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences,classifyOrigin,translateTitle,verifyReference} from '../src/engine.js';
 import {curatedRefs} from '../src/data.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
@@ -162,4 +162,33 @@ ok(pbCount>=12,'DOCX pageBreakBefore count (intro/plan/each matlab/conclusion/re
 ok(docXmlStr.includes('<w:footnotePr><w:numRestart w:val="eachPage"/></w:footnotePr>'),'DOCX footnotePr numRestart=eachPage present');
 const sect=docXmlStr.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/)[0];
 ok(sect.indexOf('footnotePr')>-1&&sect.indexOf('footnotePr')<sect.indexOf('pgSz'),'DOCX footnotePr before pgSz in sectPr (schema order)');
+
+// التحقق الثلاثي + أولوية جزائرية/عربية + ترجمة الأجنبي (قاعدة عمر v1.5)
+ok(classifyOrigin({title:'دراسة',countries:['DZ']})==='dz','origin DZ by affiliation country');
+ok(classifyOrigin({title:'x',journal:'مجلة جزائرية',url:'https://www.asjp.cerist.dz/x'})==='dz','origin DZ by ASJP');
+ok(classifyOrigin({title:'دراسة عربية',countries:['EG']})==='arab','origin Arab by country');
+ok(classifyOrigin({title:'Marketing Management',publisher:'Pearson'})==='foreign','origin foreign');
+ok(translateTitle('Marketing Management').includes('إدارة التسويق'),'translate Marketing Management: '+translateTitle('Marketing Management'));
+ok(translateTitle('Artificial Intelligence in Digital Marketing').includes('الذكاء الاصطناعي'),'translate AI title');
+const vGood=verifyReference({author:'أحمد بن يوسف',title:'الذكاء الاصطناعي والتسويق الإلكتروني في الجزائر',year:2024,journal:'مجلة العلوم الاقتصادية',doi:'10.1234/abcd',url:'https://doi.org/10.1234/abcd',source:'Crossref + OpenAlex',crossMatch:true,linkResolved:true,countries:['DZ'],relevance:9},meta.topic);
+ok(vGood.verified3&&vGood.checksPassed===4&&vGood.origin==='dz','triple verification 4/4 DZ: '+vGood.checks.map(c=>c.ok).join(','));
+const vBad=verifyReference({author:'غير مذكور',title:'شيء مجهول',year:'',source:'',relevance:0},meta.topic);
+ok(!vBad.verified3,'unverified flagged not verified');
+const mixed=[
+ {author:'F1',title:'Artificial Intelligence and Digital Marketing',year:2023,journal:'J Marketing',doi:'10.1/a',source:'Crossref',relevance:9},
+ {author:'F2',title:'Digital Marketing Strategy',year:2022,journal:'J Digital',doi:'10.1/b',source:'Crossref',relevance:9},
+ {author:'F3',title:'Artificial Intelligence in Business',year:2021,journal:'J Business',doi:'10.1/c',source:'Crossref',relevance:9},
+ {author:'F4',title:'Marketing Management',year:2020,journal:'J M',doi:'10.1/d',source:'Crossref',relevance:9},
+ {author:'جزائري1',title:'الذكاء الاصطناعي والتسويق الإلكتروني في الجزائر',year:2024,journal:'مجلة جزائرية',doi:'10.2/a',source:'Crossref',countries:['DZ'],relevance:6},
+ {author:'جزائري2',title:'التسويق الإلكتروني في المؤسسات الجزائرية',year:2023,journal:'مجلة الباحث',doi:'10.2/b',source:'OpenAlex',countries:['DZ'],relevance:6},
+ {author:'عربي1',title:'الذكاء الاصطناعي في التسويق',year:2024,journal:'مجلة عربية',doi:'10.2/c',source:'Crossref',countries:['EG'],relevance:6},
+ {author:'عربي2',title:'التسويق الرقمي في الوطن العربي',year:2022,journal:'مجلة التسويق',doi:'10.2/d',source:'Crossref',countries:['SA'],relevance:6},
+ {author:'عربي3',title:'تطبيقات الذكاء الاصطناعي',year:2023,journal:'مجلة الإدارة',doi:'10.2/e',source:'Crossref',countries:['JO'],relevance:6}];
+const sel=selectReferences(mixed,'التسويق',meta.topic);
+ok(sel.length>=7&&sel.length<=8,'select 7-8: '+sel.length);
+ok(sel.filter(r=>r.origin!=='foreign').length>=4,'majority Arabic/Algerian: '+sel.map(r=>r.origin).join(','));
+ok(sel[0].origin==='dz','Algerian first');
+ok(sel.every(r=>r.checks&&r.checks.length===4),'every selected ref has 4 checks');
+ok(formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson',type:'كتاب'}).includes('إدارة التسويق (Marketing Management)'),'foreign footnote translated with original: '+formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson',type:'كتاب'}));
+
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);

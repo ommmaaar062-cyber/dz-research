@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
-import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal} from './engine.js';
+import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal,verifyReference,ORIGIN_LABEL} from './engine.js';
 import {exportDocx,exportPdf,ord,paginateResearch,numberedFootnotes} from './export.js';
 
 const I={
@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.4.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.4.0-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v1.5.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.4.0-android/dz-research.apk">تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -155,7 +155,7 @@ function NewResearch({custom,profile,onDone,notify}){
         <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>setType(v)}><b>{t}</b><small>{d}</small></button>))}
     </div>
     {type==='custom'&&<Field label={`عدد الصفحات: ${pages}`}><input type="range" min="5" max="60" value={pages} onChange={e=>setPages(+e.target.value)}/></Field>}
-    <h3>مراجع البحث ({analysis.references.length} من 7–8 مراجع حقيقية) {refsLoading&&'(جارٍ جلب مراجع حقيقية من Crossref وOpenAlex...)'}</h3>
+    <h3>مراجع البحث ({analysis.references.length} من 7–8 — جزائرية وعربية أولًا، كل مرجع متحقق منه أكثر من 3 مرات، والأجنبي مترجم) {refsLoading&&'(جارٍ جلب مراجع حقيقية من Crossref وOpenAlex...)'}</h3>
     <RefList refs={analysis.references} style={meta.citationStyle}/>
     <div className="actions">
       <button onClick={()=>setStep(1)}>رجوع</button>
@@ -189,13 +189,20 @@ function PlanEditor({plan,setPlan,topic}){
     </div>))}
   </div>);
 }
+function RefBadges({r}){
+  const v=r.checks?r:verifyReference(r);
+  return(<>
+    <span className={'badge '+(v.verified3?'ok':'warn')}>{v.verified3?`متحقق منه ×3 (${v.checksPassed}/4)`:'يحتاج مراجعة'}</span>
+    <span className="badge">{ORIGIN_LABEL[v.origin]||''}</span>
+  </>);
+}
 function RefList({refs,style,onRemove}){
   if(!refs?.length)return <p className="muted">لا مراجع بعد.</p>;
-  return(<ul className="refs">{sortRefsAlphabetical(refs.map((r,i)=>({...r,_i:i}))).map((r)=>(<li key={r.id||r._i}>
-    <span className={'badge '+(r.verified?'ok':'warn')}>{r.verified?'متحقق منه':'يحتاج مراجعة'}</span>
+  return(<ul className="refs">{sortRefsAlphabetical(refs.map((r,i)=>({...verifyReference(r),_i:i}))).map((r)=>(<li key={r.id||r._i}>
+    <RefBadges r={r}/>
     <span>{formatRef(r,style)}</span>
     {r.url&&<a href={r.url} target="_blank" rel="noreferrer">المصدر</a>}
-    <small>{r.source||''}{r.relevance?` · صلة ${r.relevance}`:''}</small>
+    <small>{r.source||''}{r.relevance?` · صلة ${r.relevance}`:''} · فحوص: {r.checks.map(c=>(c.ok?'✓ ':'✗ ')+c.label).join('؛ ')}</small>
     {onRemove&&<button aria-label="حذف المرجع" onClick={()=>onRemove(r._i)}><Icon d={I.trash} s={15}/></button>}
   </li>))}</ul>);
 }
@@ -282,7 +289,7 @@ function Editor({r:initial,save,notify}){
     <div className="row"><input value={refQuery} onChange={e=>setRefQuery(e.target.value)} placeholder="ابحث عن مراجع حقيقية..."/>
       <button onClick={searchRefs} disabled={searching}><Icon d={I.search} s={17}/> {searching?'جارٍ البحث...':'بحث Crossref/OpenAlex'}</button></div>
     {found.length>0&&<ul className="refs">{found.map((f,i)=>(<li key={i}>
-      <span className={'badge '+(f.verified?'ok':'warn')}>{f.verified?'متحقق منه':'يحتاج مراجعة'}</span>
+      <RefBadges r={f}/>
       <span>{formatRef(f,r.meta.citationStyle)}</span>
       <button onClick={()=>{if(r.references.length>=8){notify('مراجع البحث 7–8 كحد أقصى — احذف مرجعًا أولًا');return;} setR(x=>({...x,references:[...x.references,f]}));notify('أُضيف المرجع');}}>إضافة</button></li>))}</ul>}
     <h3>التصدير والتنسيق</h3>

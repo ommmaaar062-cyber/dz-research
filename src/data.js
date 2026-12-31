@@ -42,7 +42,11 @@ export const CURATED_BOOKS = {
     {author:'Jerry J. Weygandt et al.',title:'Financial Accounting',year:2021,publisher:'Wiley',type:'كتاب',verified:true},
     {author:'Richard A. Brealey et al.',title:'Principles of Corporate Finance',year:2020,publisher:'McGraw-Hill',type:'كتاب',verified:true}],
   'منهجية':[
-    {author:'موريس أنجرس',title:'منهجية البحث العلمي في العلوم الإنسانية',year:2006,publisher:'دار القصبة، الجزائر',type:'كتاب',verified:true},
+    {author:'عمار بوحوش ومحمد محمود الذنيبات',title:'مناهج البحث العلمي وطرق إعداد البحوث',year:2007,publisher:'ديوان المطبوعات الجامعية',place:'الجزائر',type:'كتاب',verified:true},
+    {author:'موريس أنجرس',title:'منهجية البحث العلمي في العلوم الإنسانية',year:2006,publisher:'دار القصبة',place:'الجزائر',type:'كتاب',verified:true},
+    {author:'محمد عبيدات وآخرون',title:'منهجية البحث العلمي: القواعد والمراحل والتطبيقات',year:1999,publisher:'دار وائل',place:'عمّان، الأردن',type:'كتاب',verified:true},
+    {author:'رجاء وحيد دويدري',title:'البحث العلمي: أساسياته النظرية وممارسته العملية',year:2000,publisher:'دار الفكر',place:'دمشق، سوريا',type:'كتاب',verified:true},
+    {author:'عبد الرحمن بدوي',title:'مناهج البحث العلمي',year:1977,publisher:'وكالة المطبوعات',place:'الكويت',type:'كتاب',verified:true},
     {author:'John W. Creswell',title:'Research Design',year:2018,publisher:'SAGE',type:'كتاب',verified:true},
     {author:'Mark Saunders et al.',title:'Research Methods for Business Students',year:2019,publisher:'Pearson',type:'كتاب',verified:true},
     {author:'Uma Sekaran & Roger Bougie',title:'Research Methods for Business',year:2016,publisher:'Wiley',type:'كتاب',verified:true},
