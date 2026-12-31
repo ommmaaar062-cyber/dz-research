@@ -54,7 +54,20 @@ export const ASJP_JOURNALS = [
   {name:'مجلة اقتصاد المال والأعمال — جامعة ميلة',url:'https://www.asjp.cerist.dz/en/PresentationRevue/109',field:'مالية وأعمال'},
   {name:'الدراسات المالية والمحاسبية والإدارية — جامعة أم البواقي',url:'https://www.asjp.cerist.dz/en/PresentationRevue/58',field:'محاسبة ومالية'}
 ];
-export function curatedRefs(specialty){
-  const base = CURATED_BOOKS[specialty] || CURATED_BOOKS['العلوم الاقتصادية'];
+// كلمات مفتاحية لكل مجال: لا تُقترح كتب التخصص إلا إذا كان الموضوع ذا صلة بها فعلًا
+export const FIELD_KEYWORDS = {
+  'العلوم الاقتصادية':['اقتصاد','اقتصادي','السوق','النمو','البطالة','التضخم','النقدي','المالي العام','التنمية'],
+  'التسويق':['تسويق','المستهلك','العلامة','الإعلان','المبيعات','الزبون','الترويج'],
+  'علوم التسيير':['تسيير','إدارة','المنظمة','القيادة','الاستراتيجية','الموارد البشرية','المؤسسة'],
+  'المحاسبة والمالية':['محاسبة','مالية','التمويل','البنوك','الاستثمار','الجباية','الضرائب','الميزانية']
+};
+export function curatedRefs(specialty, topic=''){
+  let base = CURATED_BOOKS[specialty] || [];
+  if(topic && base.length){
+    const kws = FIELD_KEYWORDS[specialty] || [];
+    const relevant = kws.some(k=>topic.includes(k));
+    if(!relevant) base = [];
+  }
+  // كتب المنهجية ذات صلة بكل بحث جامعي
   return [...base, ...CURATED_BOOKS['منهجية']].map((r,i)=>({...r,id:'cur-'+i,source:'مرجع موثق'}));
 }

@@ -44,7 +44,7 @@ export default function App(){
   useEffect(()=>save('dzr_profile',profile),[profile]);
   useEffect(()=>save('dzr_custom',custom),[custom]);
   const notify=m=>{setToast(m);setTimeout(()=>setToast(''),3500);};
-  const upsert=r=>{r.updatedAt=new Date().toISOString();r.wordCount=countWords(r);r.estimatedPages=Math.max(1,Math.round(r.wordCount/280));
+  const upsert=r=>{r.updatedAt=new Date().toISOString();r.wordCount=countWords(r);r.estimatedPages=Math.max(1,Math.round(r.wordCount/300));
     setResearches(prev=>{const i=prev.findIndex(x=>x.id===r.id); if(i>=0){const c=[...prev];c[i]=r;return c;} return [r,...prev];}); setCurrent({...r});};
   const nav=[['home','الرئيسية',I.home],['new','بحث جديد',I.plus],['mine','بحوثي السابقة',I.file],['library','المكتبة العلمية',I.lib],
     ['universities','الجامعات الجزائرية',I.uni],['specialties','التخصصات',I.spec],['help','المساعدة',I.help],['account','حسابي',I.user],['admin','الإدارة',I.admin]];
@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
+    <footer>DZ RESEARCH v1.1.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -105,7 +105,7 @@ function NewResearch({custom,profile,onDone,notify}){
     if(meta.topic.trim().length<8){notify('اكتب موضوع البحث أولًا');return;}
     const a=analyzeTopic(meta); setAnalysis(a); setStep(2);
     setRefsLoading(true);
-    const live=await fetchReferences(meta.topic,8);
+    const live=await fetchReferences(meta.topic,8,meta.specialty);
     if(live.length) setAnalysis(prev=>prev?{...prev,references:[...live,...prev.references]}:prev);
     setRefsLoading(false);
   };
@@ -151,7 +151,7 @@ function NewResearch({custom,profile,onDone,notify}){
     <PlanEditor plan={analysis.plan} setPlan={setPlan} topic={meta.topic}/>
     <h3>نوع البحث</h3>
     <div className="type-row">
-      {[['normal','البحث العادي','حوالي 10 صفحات'],['detailed','البحث المفصل','حوالي 30 صفحة'],['custom','مخصص','اختر عدد الصفحات']].map(([v,t,d])=>(
+      {[['normal','البحث العادي','حوالي 10 صفحات (نحو 3000 كلمة)'],['detailed','البحث المفصل','حوالي 30 صفحة (نحو 9000 كلمة)'],['custom','مخصص','اختر عدد الصفحات (نحو 300 كلمة/صفحة)']].map(([v,t,d])=>(
         <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>setType(v)}><b>{t}</b><small>{d}</small></button>))}
     </div>
     {type==='custom'&&<Field label={`عدد الصفحات: ${pages}`}><input type="range" min="5" max="60" value={pages} onChange={e=>setPages(+e.target.value)}/></Field>}
@@ -195,7 +195,7 @@ function RefList({refs,style,onRemove}){
     <span className={'badge '+(r.verified?'ok':'warn')}>{r.verified?'متحقق منه':'يحتاج مراجعة'}</span>
     <span>{formatRef(r,style)}</span>
     {r.url&&<a href={r.url} target="_blank" rel="noreferrer">المصدر</a>}
-    <small>{r.source||''}</small>
+    <small>{r.source||''}{r.relevance?` · صلة ${r.relevance}`:''}</small>
     {onRemove&&<button aria-label="حذف المرجع" onClick={()=>onRemove(i)}><Icon d={I.trash} s={15}/></button>}
   </li>))}</ul>);
 }
