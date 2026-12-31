@@ -1,4 +1,4 @@
-import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,parseTopic,filterRelevantRefs} from '../src/engine.js';
+import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs} from '../src/engine.js';
 import {curatedRefs} from '../src/data.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
@@ -49,7 +49,19 @@ ok(!formatRef({author:'A',title:'T',year:2020},'traditional').includes('ص.'),'n
 const dzFn=formatRef({author:'موريس أنجرس',title:'منهجية البحث العلمي',publisher:'دار القصبة',place:'الجزائر',year:2006,pages:'25'},'traditional');
 ok(dzFn==='موريس أنجرس، منهجية البحث العلمي، دار القصبة، الجزائر، 2006، ص. 25.','Algerian footnote style: '+dzFn);
 ok(formatFootnote({author:'أ',title:'ب'},'traditional',true,false)==='المرجع نفسه.','ibid المرجع نفسه');
-ok(formatFootnote({author:'موريس أنجرس',title:'ب'},'traditional',false,true)==='موريس أنجرس، مرجع سابق.','مرجع سابق');
+ok(formatFootnote({author:'موريس أنجرس',title:'ب'},'traditional',false,true)==='موريس أنجرس، المرجع السابق.','مرجع سابق');
+
+// شرط عمر v1.3.1: صيغ كتاب/مقال/موقع + قائمة أبجدية
+const artFn=formatRef({author:'لطيفة مهدي',title:'التسويق الرقمي في الجزائر',journal:'مجلة العلوم التجارية',volume:'12',issue:'3',year:2024,pages:'45-60',type:'مقال'},'traditional');
+ok(artFn==='لطيفة مهدي، التسويق الرقمي في الجزائر، مجلة العلوم التجارية، المجلد 12، العدد 3، 2024، ص. 45-60.','article footnote: '+artFn);
+const webFn=formatRef({author:'أحمد بن يوسف',title:'الذكاء الاصطناعي في التسويق',site:'بوابة الجامعة الجزائرية',url:'https://example.dz/article',accessed:'01/01/2027',type:'موقع إلكتروني'},'traditional');
+ok(webFn.includes('بوابة الجامعة الجزائرية')&&webFn.includes('https://example.dz/article')&&webFn.includes('تاريخ الاطلاع: 01/01/2027'),'website footnote: '+webFn);
+ok(formatRef({title:'صفحة بلا كاتب',site:'موقع',url:'https://x.dz',type:'موقع إلكتروني'},'traditional').includes('تاريخ الاطلاع:'),'website no-author + access date auto');
+const sorted=sortRefsAlphabetical([{author:'يوسف',title:'ب'},{author:'أحمد',title:'أ'},{author:'محمد',title:'ج'}]);
+ok(sorted.map(x=>x.author).join(',')==='أحمد,محمد,يوسف','references alphabetical ar: '+sorted.map(x=>x.author).join(','));
+const refBlocks=blocks.filter(b=>b.section==='references'&&b.kind==='ref').map(b=>b.text);
+const refAuthors=sortRefsAlphabetical(r.references).map(x=>x.author);
+ok(refBlocks.every((t,i)=>t.includes(refAuthors[i])),'export references list alphabetical');
 const {Document,Packer,Paragraph,TextRun,FootnoteReferenceRun}=await import('docx');
 const doc=new Document({footnotes:{1:{children:[new Paragraph('هامش تجريبي')]}},sections:[{children:[new Paragraph({children:[new TextRun('نص'),new FootnoteReferenceRun(1)]})]}]});
 const buf=await Packer.toBuffer(doc);

@@ -360,7 +360,7 @@ export async function fetchReferences(query, limit=10, specialty=''){
         results.push({id:'cr-'+it.DOI,author:author||'غير مذكور',title,year:year||'',journal:(it['container-title']||[])[0]||'',
           publisher:it.publisher||'',place:it['publisher-location']||'',
           volume:it.volume||'',issue:it.issue||'',pages:it.page||'',doi:it.DOI||'',
-          url:it.DOI?`https://doi.org/${it.DOI}`:'',type:it.type==='journal-article'?'مقال':'مرجع',
+          url:it.DOI?`https://doi.org/${it.DOI}`:'',type:it.type==='journal-article'?'مقال':(it.type==='book'||it.type==='monograph'?'كتاب':'مرجع'),
           verified:!!(author&&year&&it.DOI),source:'Crossref'});
       });
     }
@@ -383,25 +383,45 @@ export async function fetchReferences(query, limit=10, specialty=''){
   const deduped = results.filter(r=>{const k=r.title.toLowerCase().slice(0,60); if(seen.has(k))return false; seen.add(k); return true;});
   return filterRelevantRefs(deduped, query).slice(0,limit);
 }
+export function todayAr(){const d=new Date();return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;}
+export function isWebsiteRef(ref){return ref.type==='موقع إلكتروني'||ref.type==='website'||(!!ref.url&&!ref.journal&&!ref.publisher&&!ref.doi);}
+export function sortRefsAlphabetical(refs){return [...(refs||[])].sort((x,y)=>(x.author||x.title||'').localeCompare(y.author||y.title||'','ar'));}
 export function formatRef(ref, style='traditional'){
   const a=ref.author||'', t=ref.title||'', y=ref.year||'', j=ref.journal||ref.publisher||'';
   switch(style){
-    case 'apa': return `${a} (${y}). ${t}. ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, ${ref.pages}`:''}.${ref.doi?` https://doi.org/${ref.doi}`:''}`;
+    case 'apa': return `${a} (${y}). ${t}. ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, ${ref.pages}`:''}.${ref.doi?` https://doi.org/${ref.doi}`:ref.url?` ${ref.url}`:''}`;
     case 'chicago': return `${a}. "${t}." ${j}${ref.volume?` ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''} (${y})${ref.pages?`: ${ref.pages}`:''}.`;
     case 'harvard': return `${a} (${y}) '${t}', ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, pp. ${ref.pages}`:''}.`;
     case 'mla': return `${a}. "${t}." ${j}${ref.volume?`, vol. ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''}, ${y}${ref.pages?`, pp. ${ref.pages}`:''}.`;
     default: {
-      // التهميش التقليدي مثل جامعات الجزائر:
-      // المؤلف، عنوان الكتاب/المقال، دار النشر/المجلة، مكان النشر، السنة، ص. X
-      // (ص. تُذكر فقط إذا تحققنا من الصفحة، ولا تُخترع أبدًا)
+      // نظام التهميش التقليدي مثل جامعات الجزائر (شرط عمر):
+      // كتاب: المؤلف، العنوان، دار النشر، مكان النشر، السنة، ص. X
+      // مقال: الباحث، عنوان المقال، اسم المجلة، المجلد، العدد، السنة، ص. X
+      // موقع: الكاتب إن وجد، عنوان المقال، اسم الموقع، الرابط، تاريخ الاطلاع
+      // ص. فقط إذا تحققت من المصدر — لا تُخترع أبدًا، وما نقص يُعلَّم «يحتاج مراجعة» في الواجهة
+      if(isWebsiteRef(ref)){
+        const parts=[];
+        if(a&&a!=='غير مذكور')parts.push(a);
+        parts.push(t);
+        if(ref.site)parts.push(ref.site);
+        if(ref.url)parts.push(ref.url);
+        parts.push(`تاريخ الاطلاع: ${ref.accessed||todayAr()}`);
+        return parts.filter(Boolean).join('، ')+'.';
+      }
+      if(ref.type==='مقال'||ref.journal){
+        const parts=[a,t];
+        if(ref.journal)parts.push(ref.journal);
+        if(ref.volume)parts.push(`المجلد ${ref.volume}`);
+        if(ref.issue)parts.push(`العدد ${ref.issue}`);
+        if(y)parts.push(String(y));
+        if(ref.pages)parts.push(`ص. ${ref.pages}`);
+        return parts.filter(Boolean).join('، ')+'.';
+      }
       const parts=[a,t];
-      if(ref.journal) parts.push(ref.journal);
-      else if(ref.publisher) parts.push(ref.publisher);
-      if(ref.place) parts.push(ref.place);
-      if(y) parts.push(String(y));
-      if(ref.volume) parts.push(`المجلد ${ref.volume}`);
-      if(ref.issue) parts.push(`العدد ${ref.issue}`);
-      if(ref.pages) parts.push(`ص. ${ref.pages}`);
+      if(ref.publisher)parts.push(ref.publisher);
+      if(ref.place)parts.push(ref.place);
+      if(y)parts.push(String(y));
+      if(ref.pages)parts.push(`ص. ${ref.pages}`);
       return parts.filter(Boolean).join('، ')+'.';
     }
   }
@@ -412,7 +432,7 @@ export function formatFootnote(ref, style='traditional', isIbid=false, seenBefor
   if(style!=='traditional') return formatRef(ref,style);
   const pg=ref.pages?`، ص. ${ref.pages}`:'';
   if(isIbid) return `المرجع نفسه${pg}.`;
-  if(seenBefore) return `${ref.author||''}، مرجع سابق${pg}.`;
+  if(seenBefore) return `${ref.author||''}، المرجع السابق${pg}.`;
   return formatRef(ref,style);
 }
 export function rephraseLocal(text){

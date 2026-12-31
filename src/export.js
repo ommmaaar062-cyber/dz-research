@@ -5,7 +5,7 @@
 // - كل مطلب يبدأ في صفحة جديدة (عنوان المبحث أعلى صفحة مطلبه الأول).
 // - التهميش أسفل كل صفحة، وترقيمه يتجدد كل صفحة: 1، 2، 3...
 //   رقم مرتفع في النص يقابله نفس الرقم أسفل الصفحة نفسها.
-import { formatRef } from './engine.js';
+import { formatRef , sortRefsAlphabetical} from './engine.js';
 
 export function ord(n){return ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن'][n-1]||String(n);}
 
@@ -46,7 +46,7 @@ export function researchBlocks(r){
   blocks.push({kind:'h1',section:'conclusion',text:'الخاتمة',pageBreakBefore:true});
   (r.conclusion||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'conclusion',text:p,key:`conclusion:${i}`}));
   blocks.push({kind:'h1',section:'references',text:'قائمة المراجع والمصادر',pageBreakBefore:true});
-  (r.references||[]).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
+  sortRefsAlphabetical(r.references).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
   return blocks;
 }
 

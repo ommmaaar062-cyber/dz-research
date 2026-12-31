@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
-import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,countWords,rephraseLocal} from './engine.js';
+import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,countWords,rephraseLocal} from './engine.js';
 import {exportDocx,exportPdf,ord,paginateResearch,numberedFootnotes} from './export.js';
 
 const I={
@@ -71,7 +71,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.3.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
+    <footer>DZ RESEARCH v1.3.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول</footer>
     {toast&&<div className="toast">{toast}</div>}
   </div>);
 }
@@ -191,12 +191,12 @@ function PlanEditor({plan,setPlan,topic}){
 }
 function RefList({refs,style,onRemove}){
   if(!refs?.length)return <p className="muted">لا مراجع بعد.</p>;
-  return(<ul className="refs">{refs.map((r,i)=>(<li key={r.id||i}>
+  return(<ul className="refs">{sortRefsAlphabetical(refs.map((r,i)=>({...r,_i:i}))).map((r)=>(<li key={r.id||r._i}>
     <span className={'badge '+(r.verified?'ok':'warn')}>{r.verified?'متحقق منه':'يحتاج مراجعة'}</span>
     <span>{formatRef(r,style)}</span>
     {r.url&&<a href={r.url} target="_blank" rel="noreferrer">المصدر</a>}
     <small>{r.source||''}{r.relevance?` · صلة ${r.relevance}`:''}</small>
-    {onRemove&&<button aria-label="حذف المرجع" onClick={()=>onRemove(i)}><Icon d={I.trash} s={15}/></button>}
+    {onRemove&&<button aria-label="حذف المرجع" onClick={()=>onRemove(r._i)}><Icon d={I.trash} s={15}/></button>}
   </li>))}</ul>);
 }
 function Mine({researches,setResearches,open,notify}){
@@ -360,6 +360,14 @@ function Help(){return(<section className="panel"><h2>المساعدة</h2>
     <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة في صفحة وحدها وبدون تهميش، خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص.</li>
     <li><b>صدّر</b> Word DOCX قابلًا للتحرير أو PDF جاهزًا للطباعة بتنسيق جامعي.</li>
   </ol>
+  <h3>نظام التهميش والتوثيق الأكاديمي</h3>
+  <ul className="help">
+    <li>حواشٍ سفلية (Footnotes) بالطريقة التقليدية المعتمدة في البحوث الجامعية الجزائرية: رقم تسلسلي مرتفع بجانب كل معلومة مقتبسة أو مستندة إلى مصدر، وبيانات المرجع أسفل الصفحة نفسها بعد خط فاصل، لا في نهاية البحث فقط.</li>
+    <li>الكتاب: المؤلف، عنوان الكتاب، دار النشر، مكان النشر، سنة النشر، رقم الصفحة. المقال العلمي: الباحث، عنوان المقال، اسم المجلة، المجلد، العدد، السنة، الصفحة. الموقع الإلكتروني: الكاتب إن وجد، عنوان المقال، اسم الموقع، الرابط، تاريخ الاطلاع.</li>
+    <li>عند تكرار المرجع: «المرجع نفسه» عند التكرار المباشر و«المرجع السابق» عند العودة إليه. الترقيم تلقائي ويتجدد كل صفحة (1، 2، 3)، وكل هامش يظهر أسفل صفحة الاستشهاد — في المعاينة وPDF وWord فعليًا، لا مجرد أرقام إحالة.</li>
+    <li>ممنوع اختلاق المراجع أو أرقام الصفحات أو الروابط: مصادر حقيقية قابلة للتحقق فقط، ورقم الصفحة يُذكر فقط إن تحقق من المصدر وإلا حُذف وعُلّم المرجع «يحتاج مراجعة».</li>
+    <li>قائمة مراجع نهائية مرتبة أبجديًا في آخر البحث، دون الاكتفاء بها عن الحواشي السفلية.</li>
+  </ul>
   <div className="notice">الجودة الأكاديمية: لا مراجع مخترعة، لا أرقام صفحات مخترعة، لا حشو بالتكرار. راجع بحثك دائمًا مع أستاذك قبل التسليم، واعتبر المحتوى المولّد مسودة للانطلاق لا بديلًا عن عملك العلمي.</div>
 </section>);}
 function Account({profile,setProfile,notify}){
