@@ -1,0 +1,25 @@
+import {analyzeTopic,generateResearch,proposePlan,formatRef} from '../src/engine.js';
+import {researchBlocks} from '../src/export.js';
+let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
+const meta={topic:'دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر',specialty:'التسويق',level:'السنة الثالثة ليسانس',language:'ar',university:'جامعة الجزائر 3',citationStyle:'traditional'};
+const a=analyzeTopic(meta);
+ok(a.title&&a.problematique&&a.subQuestions.length===4&&a.hypotheses.length===3,'analysis complete');
+ok(a.plan.length===3&&a.plan.every(b=>b.matalib.length===3),'plan 3x3');
+ok(proposePlan(meta.topic,6,5).length===6,'plan max 6 mabahith');
+const r=generateResearch(meta,a,a.plan,10);
+const blocks=researchBlocks(r);
+const text=blocks.map(b=>b.text||(b.lines||[]).join(' ')).join('\n');
+ok(!/الفصل الأول|فصول البحث/.test(text),'no chapters');
+ok(text.includes('المبحث الأول')&&text.includes('المطلب الأول')&&text.includes('الخاتمة')&&text.includes('قائمة المراجع'),'structure complete');
+ok(r.wordCount>800,'word count '+r.wordCount);
+const r30=generateResearch(meta,a,a.plan,30);
+ok(r30.wordCount>r.wordCount,'detailed longer than normal '+r30.wordCount+'>'+r.wordCount);
+ok(a.references.every(x=>x.verified),'curated refs verified');
+ok(formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson'},'apa').includes('(2016)'),'APA format');
+ok(!formatRef({author:'A',title:'T',year:2020},'traditional').includes('ص '),'no invented pages');
+// DOCX generation sample (node)
+const {Document,Packer,Paragraph,TextRun,FootnoteReferenceRun}=await import('docx');
+const doc=new Document({footnotes:{1:{children:[new Paragraph('هامش تجريبي')]}},sections:[{children:[new Paragraph({children:[new TextRun('نص'),new FootnoteReferenceRun(1)]})]}]});
+const buf=await Packer.toBuffer(doc);
+ok(buf.length>1000,'docx with footnotes generated '+buf.length+' bytes');
+console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
