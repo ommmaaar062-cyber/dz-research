@@ -9,14 +9,21 @@
 <link rel="icon" type="image/svg+xml" href="./icons/icon.svg"/>
 <link rel="apple-touch-icon" href="./icons/icon.svg"/>
 <title>DZ RESEARCH — أنجز بحثك الجامعي باحترافية</title>
-  <script type="module" crossorigin src="/dz-research/assets/index-DGBAaySD.js"></script>
+  <script type="module" crossorigin src="/dz-research/assets/index-BeqkT24C.js"></script>
   <link rel="stylesheet" crossorigin href="/dz-research/assets/index-CSNsUw4O.css">
 </head>
 <body>
 <div id="root"></div>
 <script>
 if('serviceWorker' in navigator && !location.hostname.includes('appassets')){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  let refreshing=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    const last=+sessionStorage.getItem('dzr-sw-reloaded')||0;
+    if(refreshing||Date.now()-last<15000)return;
+    refreshing=true;sessionStorage.setItem('dzr-sw-reloaded',String(Date.now()));location.reload();
+  });
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+    .then(reg=>reg.update()).catch(()=>{}));
 }
 </script>
 </body>
