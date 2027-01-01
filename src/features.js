@@ -139,8 +139,8 @@ export const UNIVERSITY_PRESETS=[
  {id:'bejaia',label:'جامعة بجاية',font:'Arial',spacing:1.15,accent:'#0e6b7a',gold:'#e0a100'}];
 export const THEMES=[
  {id:'navy',label:'كحلي وذهبي',accent:'#0b3d5c',gold:'#c9a227'},
- {id:'green',label:'أخضر جامعي',accent:'#0a5c4e',gold:'#c9a227'},
- {id:'plum',label:'بنفسجي ناعم',accent:'#8b5cf6',gold:'#a855f7'},
+ {id:'green',label:'أخضر جامعي',accent:'#166534',gold:'#c9a227'},
+ {id:'deepgreen',label:'أخضر غامق',accent:'#14532d',gold:'#22c55e'},
  {id:'rust',label:'طيني',accent:'#8f3d1a',gold:'#e0a100'},
  {id:'slate',label:'رمادي أكاديمي',accent:'#3c4f61',gold:'#c9a227'}];
 

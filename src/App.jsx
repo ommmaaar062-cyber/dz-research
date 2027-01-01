@@ -78,8 +78,10 @@ const IconTile=({d,tone='navy',size='md'})=>(
 const SectionTitle=({icon,tone='navy',children,level=2})=>{
   const Tag=level===3?'h3':'h2';
   return(<Tag className="section-title"><IconTile d={icon} tone={tone} size="sm"/><span>{children}</span></Tag>);};
-const Logo=({s=44})=>(<svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#8b5cf6"/><path d="M18 14h14a14 14 0 0 1 0 28H18z" fill="none" stroke="#fff" strokeWidth="5"/><path d="M36 42l12 12" stroke="#e9d5ff" strokeWidth="6" strokeLinecap="round"/><circle cx="34" cy="30" r="10" fill="none" stroke="#e9d5ff" strokeWidth="4"/></svg>);
+const Logo=({s=44})=>(<svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#14532d"/><path d="M18 14h14a14 14 0 0 1 0 28H18z" fill="none" stroke="#fff" strokeWidth="5"/><path d="M36 42l12 12" stroke="#bbf7d0" strokeWidth="6" strokeLinecap="round"/><circle cx="34" cy="30" r="10" fill="none" stroke="#bbf7d0" strokeWidth="4"/></svg>);
 
+const FB_URL='https://www.facebook.com/profile.php?id=61582188165362';
+const FbIcon=({s=22})=>(<svg className="ic" width={s} height={s} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.5V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1V11H7.5v3h2.7v7z"/></svg>);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 
@@ -92,7 +94,7 @@ export default function App(){
   const [custom,setCustom]=useState(()=>load('dzr_custom',{universities:[],specialties:[],library:[]}));
   const [current,setCurrent]=useState(null);
   const [toast,setToast]=useState('');
-  const [themeId,setThemeId]=useState(()=>load('dzr_theme','plum'));
+  const [themeId,setThemeId]=useState(()=>{const t=load('dzr_theme','deepgreen');return t==='plum'?'deepgreen':t;});
   useEffect(()=>{const t=THEMES.find(x=>x.id===themeId)||THEMES[0];
     document.documentElement.style.setProperty('--accent',t.accent);
     document.documentElement.style.setProperty('--gold',t.gold);save('dzr_theme',themeId);},[themeId]);
@@ -137,7 +139,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.2.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v2.2.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -158,6 +160,7 @@ function Home({go,count}){
       <p>اكتب موضوع البحث فقط، وستقترح المنصة عنوانًا أكاديميًا وإشكالية وفرضيات وخطة مباحث ومطالب، ثم تولّد بحثًا منظمًا بمراجع حقيقية وتهميش أسفل الصفحات، قابلًا للتحرير والتصدير Word وPDF.</p>
       <button className="primary big" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث جديد</button>
       <a className="primary big apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone}/> تحميل تطبيق أندرويد</a>
+      <a className="primary big fb-btn" href={FB_URL} target="_blank" rel="noreferrer"><FbIcon/> تابعنا على فيسبوك</a>
       <div className="hero-chips">
         <span><Icon d={I.layers} s={17}/> مباحث ومطالب بلا فصول</span>
         <span><Icon d={I.footnote} s={17}/> تهميش أسفل كل صفحة</span>
@@ -166,6 +169,7 @@ function Home({go,count}){
       </div></div>
     <div className="grid">{cards.map(([v,t,d,ic,tone])=>(
       <button key={v} className="card" onClick={()=>go(v)}><IconTile d={ic} tone={tone} size="lg"/><b>{t}</b><small>{d}</small></button>))}</div>
+    <a className="card fb-card" href={FB_URL} target="_blank" rel="noreferrer"><span className="tile tile-lg fb-tile" aria-hidden="true"><FbIcon s={30}/></span><span><b>تابعنا على فيسبوك</b><br/><small>صفحة عمر قويدري الرسمية: جديد DZ RESEARCH والمنشورات للطلبة</small></span></a>
     <div className="notice"><Icon d={I.info} s={19}/><span>تنبيه أكاديمي: المحتوى المولّد مسودة منظمة للمراجعة والتطوير، والمراجع الحقيقية تُجلب من Crossref وOpenAlex مع شارة التحقق. لا تُخترع أرقام صفحات أبدًا.</span></div>
   </section>);
 }
