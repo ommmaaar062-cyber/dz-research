@@ -136,7 +136,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.1.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v2.1.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -535,7 +535,8 @@ function Admin({custom,setCustom,researches,notify}){
 }
 
 function CitationStudio({researches,notify}){
-  const [ctx,setCtx]=useState({country:'الجزائر',university:'',faculty:'',department:'',specialty:'التسويق',system:'traditional'});
+  const [ctx,setCtx]=useState(()=>{const university=UNIVERSITIES[0];const faculty=facultiesOf(university)[0];
+    return {country:'الجزائر',university,faculty,department:departmentsOf(faculty)[0]||'',specialty:'التسويق',system:'traditional'};});
   const [ref,setRef]=useState({sourceType:'book',author:'',title:'',year:'',publisher:'',place:'',journal:'',volume:'',issue:'',pages:'',edition:'',translator:'',university:'',faculty:'',specialty:'',event:'',institution:'',lawNumber:'',date:'',officialJournal:'',site:'',url:'',accessed:''});
   const [page,setPage]=useState('');
   const [manual,setManual]=useState('');
@@ -544,6 +545,11 @@ function CitationStudio({researches,notify}){
   const [order,setOrder]=useState('alpha');
   useEffect(()=>save('dzr_ref_library',library),[library]);
   const setC=(k,v)=>setCtx(c=>({...c,[k]:v})); const setR=(k,v)=>setRef(r=>({...r,[k]:v}));
+  const citationFaculties=facultiesOf(ctx.university);
+  const citationDepartments=departmentsOf(ctx.faculty);
+  const setCitationUniversity=university=>{const faculty=facultiesOf(university)[0]||'';
+    setCtx(c=>({...c,university,faculty,department:departmentsOf(faculty)[0]||''}));};
+  const setCitationFaculty=faculty=>setCtx(c=>({...c,faculty,department:departmentsOf(faculty)[0]||''}));
   const built=buildCitation(ref,ctx.system,{page,index:1});
   const copy=async t=>{try{await navigator.clipboard.writeText(t);notify('نُسخ');}catch(e){notify('تعذر النسخ');}};
   const dups=findDuplicates(library);
@@ -561,12 +567,12 @@ function CitationStudio({researches,notify}){
     <p className="muted">اختر نظام التوثيق حسب جامعتك وكليتك وتخصصك وتعليمات أستاذك. لا يُنسب أي نظام إلى جامعة دون دليل رسمي منها؛ الأولوية عند التعارض لدليل الجامعة والقسم وتعليمات الأستاذ. لا تُخترع أسماء أو كتب أو صفحات أبدًا.</p>
     <div className="form-grid">
       <Field label="الدولة"><input value={ctx.country} onChange={e=>setC('country',e.target.value)}/></Field>
-      <Field label="الجامعة"><input list="unis3" value={ctx.university} onChange={e=>setC('university',e.target.value)}/>
-        <datalist id="unis3">{UNIVERSITIES.map(u=><option key={u} value={u}/>)}</datalist></Field>
-      <Field label="الكلية"><input list="facs3" value={ctx.faculty} onChange={e=>setC('faculty',e.target.value)}/>
-        <datalist id="facs3">{facultiesOf(ctx.university).map(f=><option key={f} value={f}/>)}</datalist></Field>
-      <Field label="القسم"><input list="deps3" value={ctx.department} onChange={e=>setC('department',e.target.value)}/>
-        <datalist id="deps3">{departmentsOf(ctx.faculty).map(d=><option key={d} value={d}/>)}</datalist></Field>
+      <Field label="الجامعة"><select aria-label="الجامعة" value={ctx.university} onChange={e=>setCitationUniversity(e.target.value)}>
+        {UNIVERSITIES.map(u=><option key={u} value={u}>{u}</option>)}</select></Field>
+      <Field label="الكلية"><select aria-label="الكلية" value={ctx.faculty} onChange={e=>setCitationFaculty(e.target.value)}>
+        {citationFaculties.map(f=><option key={f} value={f}>{f}</option>)}</select></Field>
+      <Field label="القسم"><select aria-label="القسم" value={ctx.department} onChange={e=>setC('department',e.target.value)}>
+        {citationDepartments.map(d=><option key={d} value={d}>{d}</option>)}</select></Field>
       <Field label="التخصص"><select value={ctx.specialty} onChange={e=>setC('specialty',e.target.value)}>
         {SPECIALTIES.map(s=><option key={s}>{s}</option>)}</select></Field>
       <Field label="نظام التوثيق"><select value={ctx.system} onChange={e=>setC('system',e.target.value)}>

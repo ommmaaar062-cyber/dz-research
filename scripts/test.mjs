@@ -1,5 +1,5 @@
 import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences,classifyOrigin,translateTitle,verifyReference} from '../src/engine.js';
-import {curatedRefs,UNIVERSITIES,FACULTIES,facultiesOf,ARABIC_BOOKS} from '../src/data.js';
+import {curatedRefs,UNIVERSITIES,FACULTIES,facultiesOf,departmentsOf,ARABIC_BOOKS} from '../src/data.js';
 import * as C from '../src/citation.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
@@ -276,4 +276,9 @@ const docxCont=await buildDocx(rCont);
 const zipC=await JSZip.loadAsync(await docxCont.arrayBuffer());
 ok((await zipC.file('word/document.xml').async('string')).includes('numRestart w:val="continuous"'),'DOCX continuous restart option');
 
+// ---- v2.1.1 citation cascading selects data ----
+ok(UNIVERSITIES.length===67,'citation universities populated: '+UNIVERSITIES.length);
+ok(UNIVERSITIES.every(u=>facultiesOf(u).length>0),'every university has faculties for citation select');
+ok(UNIVERSITIES.every(u=>facultiesOf(u).every(f=>departmentsOf(f).length>0)),'every faculty has departments for citation select');
+ok(!!UNIVERSITIES[0]&&!!facultiesOf(UNIVERSITIES[0])[0]&&!!departmentsOf(facultiesOf(UNIVERSITIES[0])[0])[0],'citation default university/faculty/department selected');
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
