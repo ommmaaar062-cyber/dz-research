@@ -78,7 +78,7 @@ const IconTile=({d,tone='navy',size='md'})=>(
 const SectionTitle=({icon,tone='navy',children,level=2})=>{
   const Tag=level===3?'h3':'h2';
   return(<Tag className="section-title"><IconTile d={icon} tone={tone} size="sm"/><span>{children}</span></Tag>);};
-const Logo=({s=44})=>(<svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#0b3d5c"/><path d="M18 14h14a14 14 0 0 1 0 28H18z" fill="none" stroke="#fff" strokeWidth="5"/><path d="M36 42l12 12" stroke="#c9a227" strokeWidth="6" strokeLinecap="round"/><circle cx="34" cy="30" r="10" fill="none" stroke="#c9a227" strokeWidth="4"/></svg>);
+const Logo=({s=44})=>(<svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#8b5cf6"/><path d="M18 14h14a14 14 0 0 1 0 28H18z" fill="none" stroke="#fff" strokeWidth="5"/><path d="M36 42l12 12" stroke="#e9d5ff" strokeWidth="6" strokeLinecap="round"/><circle cx="34" cy="30" r="10" fill="none" stroke="#e9d5ff" strokeWidth="4"/></svg>);
 
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -92,7 +92,7 @@ export default function App(){
   const [custom,setCustom]=useState(()=>load('dzr_custom',{universities:[],specialties:[],library:[]}));
   const [current,setCurrent]=useState(null);
   const [toast,setToast]=useState('');
-  const [themeId,setThemeId]=useState(()=>load('dzr_theme','navy'));
+  const [themeId,setThemeId]=useState(()=>load('dzr_theme','plum'));
   useEffect(()=>{const t=THEMES.find(x=>x.id===themeId)||THEMES[0];
     document.documentElement.style.setProperty('--accent',t.accent);
     document.documentElement.style.setProperty('--gold',t.gold);save('dzr_theme',themeId);},[themeId]);
@@ -112,9 +112,10 @@ export default function App(){
     <header className="topbar">
       <button className="brand" onClick={()=>setView('home')}><Logo s={40}/><span><b>DZ RESEARCH</b><small>أنجز بحثك الجامعي باحترافية</small></span></button>
       <div className="top-actions">
-        <IconTile d={I.languages} tone="slate" size="sm"/>
-        <select aria-label="اللغة" value={lang} onChange={e=>setLang(e.target.value)}>
-          <option value="ar">العربية</option><option value="fr">Français</option><option value="en">English</option></select>
+        <div className="lang-pill" role="group" aria-label="اللغة">
+          {[['ar','العربية'],['fr','Français'],['en','English']].map(([v,l])=>(
+            <button key={v} className={lang===v?'active':''} onClick={()=>setLang(v)}>{l}</button>))}
+        </div>
         <button className="icon-btn" aria-label="الوضع الليلي" onClick={()=>setDark(!dark)}><Icon d={dark?I.sun:I.moon}/></button>
       </div>
     </header>
@@ -136,7 +137,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.1.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v2.2.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -172,7 +173,7 @@ function Field({label,children}){return(<label className="field"><span>{label}</
 function NewResearch({custom,profile,onDone,notify}){
   const [step,setStep]=useState(1);
   const [meta,setMeta]=useState({topic:'',university:profile.university||'',faculty:'',department:'',specialty:profile.specialty||'العلوم الاقتصادية',
-    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',supervisor:'',year:'2026 / 2027',citationStyle:'traditional',footnoteNumbering:'restart'});
+    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',students:[],groupResearch:false,supervisor:'',year:'2026 / 2027',citationStyle:'traditional',footnoteNumbering:'restart'});
   const [analysis,setAnalysis]=useState(null);
   const [type,setType]=useState('normal'); const [pages,setPages]=useState(10);
   const [refsLoading,setRefsLoading]=useState(false);
@@ -190,28 +191,51 @@ function NewResearch({custom,profile,onDone,notify}){
   const generate=()=>{
     const p=type==='detailed'?30:type==='normal'?10:type==='licence'?40:type==='master'?70:pages;
     const docType=type==='licence'||type==='master'?type:'research';
-    onDone(generateResearch({...meta,docType},analysis,analysis.plan,p));
+    const names=[meta.student,...(meta.groupResearch?meta.students:[])].map(x=>(x||'').trim()).filter(Boolean);
+    onDone(generateResearch({...meta,docType,student:names.join('، '),students:names},analysis,analysis.plan,p));
   };
-  if(step===1)return(<section className="panel"><SectionTitle icon={I.plus} tone="gold">إنشاء بحث جديد</SectionTitle>
-    <Field label="اكتب موضوع البحث الذي تريد إنجازه">
-      <textarea rows={3} value={meta.topic} onChange={e=>set('topic',e.target.value)}
-        placeholder="مثال: دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر"/></Field>
-    <div className="actions"><VoiceButton onText={t=>set('topic',t)} notify={notify}/>
-      <span className="muted">بحث صوتي: املِ موضوع بحثك بصوتك (حسب دعم المتصفح)</span></div>
-    <div className="form-grid">
+  if(step===1)return(<section className="panel new-research"><SectionTitle icon={I.plus} tone="plum">إنشاء بحث جديد</SectionTitle>
+    <div className="shot-form">
       <Field label="الجامعة"><input list="unis" value={meta.university} onChange={e=>set('university',e.target.value)} placeholder="اختر أو اكتب"/>
         <datalist id="unis">{[...UNIVERSITIES,...custom.universities].map(u=><option key={u} value={u}/>)}</datalist></Field>
-      <Field label="الكلية"><input list="facs" value={meta.faculty} onChange={e=>set('faculty',e.target.value)} placeholder="كليات جامعتك"/>
+      <Field label="الكلية - مهم لضبط الخطة"><input list="facs" value={meta.faculty} onChange={e=>set('faculty',e.target.value)} placeholder="كلية العلوم الاقتصادية"/>
         <datalist id="facs">{facultiesOf(meta.university).map(f=><option key={f} value={f}/>)}</datalist></Field>
+      <div className="student-card">
+        <div className="student-head">
+          <span className="student-label">اسم الطالب(ة)</span>
+          <label className="group-toggle"><span>بحث جماعي؟</span>
+            <button type="button" role="switch" aria-checked={meta.groupResearch} aria-label="بحث جماعي"
+              className={'switch'+(meta.groupResearch?' on':'')}
+              onClick={()=>{const on=!meta.groupResearch;set('groupResearch',on);
+                if(on&&!meta.students.length)set('students',['']);}}><span className="knob"/></button>
+          </label>
+        </div>
+        <input value={meta.student} onChange={e=>set('student',e.target.value)} placeholder="الاسم واللقب"/>
+        {meta.groupResearch&&<div className="group-names">
+          {meta.students.map((n,i)=>(
+            <div className="row" key={i}>
+              <input value={n} placeholder={`اسم الطالب(ة) ${i+2}`}
+                onChange={e=>set('students',meta.students.map((x,j)=>j===i?e.target.value:x))}/>
+              <button type="button" aria-label="حذف طالب" onClick={()=>set('students',meta.students.filter((_,j)=>j!==i))}><Icon d={I.trash} s={17}/></button>
+            </div>))}
+          <button type="button" onClick={()=>set('students',[...meta.students,''])}><Icon d={I.plus} s={17}/> إضافة طالب(ة)</button>
+        </div>}
+      </div>
+      <Field label="اسم الأستاذ(ة)"><input value={meta.supervisor} onChange={e=>set('supervisor',e.target.value)} placeholder="د. ..."/></Field>
+      <Field label="المقياس أو المادة - مهم جدا"><input value={meta.module} onChange={e=>set('module',e.target.value)} placeholder="مثال: سلوك المستهلك"/></Field>
+      <Field label="عنوان البحث">
+        <textarea rows={3} value={meta.topic} onChange={e=>set('topic',e.target.value)}
+          placeholder="مثال: دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر"/></Field>
+      <div className="actions"><VoiceButton onText={t=>set('topic',t)} notify={notify}/>
+        <span className="muted">بحث صوتي: املِ عنوان بحثك بصوتك (حسب دعم المتصفح)</span></div>
+    </div>
+    <div className="form-grid">
       <Field label="القسم"><input list="deps" value={meta.department} onChange={e=>set('department',e.target.value)}/>
         <datalist id="deps">{departmentsOf(meta.faculty).map(d=><option key={d} value={d}/>)}</datalist></Field>
-      <Field label="اسم الطالب (يظهر على الغلاف)"><input value={meta.student} onChange={e=>set('student',e.target.value)} placeholder="الاسم واللقب"/></Field>
-      <Field label="إشراف الأستاذ"><input value={meta.supervisor} onChange={e=>set('supervisor',e.target.value)}/></Field>
       <Field label="التخصص"><select value={meta.specialty} onChange={e=>set('specialty',e.target.value)}>
         {[...SPECIALTIES,...custom.specialties].map(s=><option key={s}>{s}</option>)}</select></Field>
       <Field label="المستوى الدراسي"><select value={meta.level} onChange={e=>set('level',e.target.value)}>
         {LEVELS.map(s=><option key={s}>{s}</option>)}</select></Field>
-      <Field label="اسم المقياس"><input value={meta.module} onChange={e=>set('module',e.target.value)}/></Field>
       <Field label="لغة البحث"><select value={meta.language} onChange={e=>set('language',e.target.value)}>
         <option value="ar">العربية</option><option value="fr">الفرنسية</option><option value="en">الإنجليزية</option></select></Field>
       <Field label="قالب الجامعة (التنسيق)"><select value={meta.preset} onChange={e=>set('preset',e.target.value)}>
@@ -221,7 +245,7 @@ function NewResearch({custom,profile,onDone,notify}){
       {isFootnoteSystem(meta.citationStyle)&&<Field label="ترقيم الحواشي"><select value={meta.footnoteNumbering} onChange={e=>set('footnoteNumbering',e.target.value)}>
         <option value="restart">يتجدد كل صفحة (1، 2، 3)</option><option value="continuous">متسلسل عبر البحث</option></select></Field>}
     </div>
-    <p className="muted">كل المعلومات اختيارية عدا الموضوع — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف.</p>
+    <p className="muted">كل المعلومات اختيارية عدا عنوان البحث — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف.</p>
     <button className="primary big" onClick={analyze}><Icon d={I.search}/> تحليل موضوع البحث</button></section>);
   return(<section className="panel"><SectionTitle icon={I.search} tone="navy">تحليل الموضوع — راجع وعدّل قبل الإنشاء</SectionTitle>
     <p className="muted">مقترحات محرك التحليل المحلي الذكي{profile.aiKey?' (مفتاح AI الخارجي محفوظ في حسابك)':''}. لن يبدأ إنشاء البحث الكامل إلا بعد موافقتك على الخطة.</p>

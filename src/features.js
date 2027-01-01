@@ -140,7 +140,7 @@ export const UNIVERSITY_PRESETS=[
 export const THEMES=[
  {id:'navy',label:'كحلي وذهبي',accent:'#0b3d5c',gold:'#c9a227'},
  {id:'green',label:'أخضر جامعي',accent:'#0a5c4e',gold:'#c9a227'},
- {id:'plum',label:'بنفسجي',accent:'#4a2f73',gold:'#d4af37'},
+ {id:'plum',label:'بنفسجي ناعم',accent:'#8b5cf6',gold:'#a855f7'},
  {id:'rust',label:'طيني',accent:'#8f3d1a',gold:'#e0a100'},
  {id:'slate',label:'رمادي أكاديمي',accent:'#3c4f61',gold:'#c9a227'}];
 

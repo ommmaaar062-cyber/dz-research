@@ -129,3 +129,72 @@ button .ic,a.btn .ic{flex:none}
 .uni-emblem.big{margin:0 auto 10px;width:84px;height:84px;font-size:28px}
 .a4-logo{width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px}
 .a4-cover .a4-student{font-size:19pt;font-weight:800}
+
+/* v2.2.0 — soft purple interface (Omar screenshot) */
+:root{--bg:#f5f0ff;--surface:#fff;--text:#3b0764;--muted:#7c6aa8;--border:#d8b4fe;--accent:#8b5cf6;--gold:#a855f7;--ok:#7c3aed;--warn:#b3261e}
+html[data-theme="dark"]{--bg:#1e1033;--surface:#2b1a4d;--text:#f3e8ff;--muted:#c4b5fd;--border:#5b21b6;--accent:#a855f7}
+body{background:linear-gradient(180deg,#faf5ff,#f3e8ff 55%,#ede9fe)}
+html[data-theme="dark"] body{background:linear-gradient(180deg,#1e1033,#2a1454)}
+body::before,body::after{content:'';position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(2px)}
+body::before{width:340px;height:340px;top:-120px;inset-inline-end:-90px;background:radial-gradient(circle at 35% 35%,rgba(196,141,255,.55),rgba(139,92,246,.12) 70%)}
+body::after{width:260px;height:260px;bottom:-90px;inset-inline-start:-70px;background:radial-gradient(circle at 40% 40%,rgba(240,171,252,.45),rgba(168,85,247,.10) 70%)}
+.app{position:relative;z-index:1}
+.brand b{color:#6d28d9}.brand small{color:var(--muted);font-weight:600}
+.lang-pill{display:flex;gap:4px;background:#fff;border:2px solid #d8b4fe;border-radius:999px;padding:5px;box-shadow:0 8px 22px rgba(139,92,246,.16)}
+html[data-theme="dark"] .lang-pill{background:var(--surface)}
+.lang-pill button{border:0;background:transparent;color:#7c3aed;border-radius:999px;padding:9px 20px;font-weight:800;font-size:16px}
+.lang-pill button.active{background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.35)}
+.icon-btn{border:2px solid #d8b4fe;border-radius:999px;color:#7c3aed;box-shadow:0 6px 16px rgba(139,92,246,.14)}
+.mainnav button{background:rgba(255,255,255,.92);border:2px solid #e9d5ff;border-radius:999px;padding:8px 14px;color:#5b21b6;font-weight:700;box-shadow:0 5px 14px rgba(139,92,246,.10)}
+html[data-theme="dark"] .mainnav button{background:var(--surface);color:var(--text)}
+.mainnav button.active{background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;border-color:#7c3aed}
+.hero{background:linear-gradient(160deg,#fff,#f3e8ff);color:#4c1d95;border:2px solid #e9d5ff;border-radius:34px;box-shadow:0 18px 40px rgba(139,92,246,.18)}
+.hero .slogan{color:#7c3aed}
+.hero-chips span{background:#f5f3ff;border:1.5px solid #d8b4fe;color:#5b21b6}
+.hero-chips .ic{color:#8b5cf6}
+.card,.panel,.mabhath{background:var(--surface);border:2px solid #e9d5ff;border-radius:28px;box-shadow:0 12px 30px rgba(139,92,246,.12)}
+.card{padding:20px}.card b{color:#4c1d95}html[data-theme="dark"] .card b{color:var(--text)}
+.card:hover{border-color:#a855f7;transform:translateY(-2px)}
+.panel{padding:24px}
+.section-title{color:#5b21b6}html[data-theme="dark"] .section-title{color:var(--text)}
+.field{gap:9px;margin-bottom:20px}
+.field>span,.student-label{font-weight:800;font-size:19px;color:#5b21b6}
+html[data-theme="dark"] .field>span,html[data-theme="dark"] .student-label{color:#e9d5ff}
+input,select,textarea{background:#fff;border:2px solid #c084fc;border-radius:22px;padding:16px 18px;font-size:17px;color:#3b0764;box-shadow:0 6px 18px rgba(139,92,246,.08)}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#241243;color:#f3e8ff}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(168,85,247,.30);border-color:#7c3aed}
+button,.btn{border:2px solid #e9d5ff;border-radius:999px;padding:11px 20px;color:#5b21b6;font-weight:700;box-shadow:0 5px 14px rgba(139,92,246,.10)}
+button.primary,a.primary{background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;border-color:#7c3aed;box-shadow:0 10px 24px rgba(124,58,237,.32)}
+.apk-btn{background:linear-gradient(135deg,#c084fc,#9333ea);border-color:#9333ea;color:#fff}
+.type-card{border-radius:24px}.type-card.active{border-color:#7c3aed;background:#faf5ff;box-shadow:0 0 0 2px #a855f7 inset}
+.tile{border-radius:16px;box-shadow:0 8px 18px rgba(124,58,237,.28),inset 0 1px 0 rgba(255,255,255,.4)}
+.tile::after{border-radius:13px}
+.tone-navy{background:linear-gradient(145deg,#a855f7,#6d28d9)}
+.tone-gold{background:linear-gradient(145deg,#c084fc,#9333ea)}
+.tone-teal{background:linear-gradient(145deg,#8b5cf6,#5b21b6)}
+.tone-plum{background:linear-gradient(145deg,#7c3aed,#4c1d95)}
+.tone-rust{background:linear-gradient(145deg,#d946ef,#a21caf)}
+.tone-slate{background:linear-gradient(145deg,#a78bfa,#7c3aed)}
+.badge{border-radius:999px;padding:3px 11px}
+.badge-origin{background:#7c3aed}
+.notice{background:#faf5ff;color:#5b21b6;border:2px solid #e9d5ff;border-radius:24px}
+.toast{background:linear-gradient(135deg,#a855f7,#7c3aed);border-radius:999px}
+.chart-bar{background:linear-gradient(90deg,#7c3aed,#d946ef)}
+.uni-emblem{border-color:#7c3aed;color:#7c3aed;background:#faf5ff}
+footer{color:#7c6aa8}
+/* screenshot form */
+.shot-form{max-width:760px;margin:0 auto}
+.student-card{border:2px solid #c084fc;border-radius:28px;padding:20px;margin-bottom:20px;background:rgba(255,255,255,.65);box-shadow:0 8px 22px rgba(139,92,246,.10)}
+html[data-theme="dark"] .student-card{background:rgba(36,18,67,.65)}
+.student-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.group-toggle{display:flex;align-items:center;gap:10px;font-weight:800;color:#5b21b6;font-size:17px;cursor:pointer}
+html[data-theme="dark"] .group-toggle{color:#e9d5ff}
+.switch{width:62px;height:34px;border-radius:999px;border:0;background:#d6c9f5;padding:4px;box-shadow:none;justify-content:flex-start}
+.switch .knob{display:block;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);transition:transform .2s}
+.switch.on{background:linear-gradient(135deg,#a855f7,#7c3aed)}
+[dir="rtl"] .switch.on .knob{transform:translateX(-28px)}
+[dir="ltr"] .switch.on .knob{transform:translateX(28px)}
+.group-names{margin-top:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.group-names .row{width:100%}
+@media(max-width:640px){.panel{padding:18px 16px}.lang-pill button{padding:8px 13px;font-size:14px}.field>span,.student-label{font-size:17px}input,select,textarea{padding:15px 16px}}
+@media print{body::before,body::after{display:none}}
