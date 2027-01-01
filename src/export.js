@@ -10,7 +10,7 @@
 import { formatRef, formatFootnote, sortRefsAlphabetical, selectReferences } from './engine.js';
 import {orderBibliography,isFootnoteSystem,normalizeSystem} from './citation.js';
 export function bibliographyRefs(r){
-  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic);
+  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic, {caseStudy:!!r.meta.caseStudy});
   const appearance=(r.footnotes||[]).map(f=>f.refKey).filter(Boolean);
   const ids=refs.map(x=>x.id||(x.author+'|'+x.title));
   return orderBibliography(refs.map((x,i)=>({...x,id:ids[i]})),r.meta.citationStyle||'traditional',appearance);
@@ -148,7 +148,7 @@ export function paginateResearch(r, measure){
   // (صفحة استمرار مثلًا، أو بحث قديم) يُضاف لها هامش من مراجع البحث 7–8
   // برقم مرتفع في آخر سطر محتوى فيها ونصه أسفل صفحتها، بترقيم يتجدد كل صفحة.
   // الغلاف والمقدمة وخطة البحث وقائمة المراجع بلا تهميش.
-  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic);
+  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic, {caseStudy:!!r.meta.caseStudy});
   if(refs.length){
     const seen=new Set(); let prevKey=null; let cycle=0;
     pages.forEach(pg=>{
@@ -246,7 +246,7 @@ export async function exportDocx(r, fmt={}){
   download(await buildDocx(r,fmt), `${safeName(r.analysis.title)}.docx`);
 }
 
-export async function exportPdf(r, fmt={}){
+export async function buildPdfBlob(r, fmt={}){
   const {jsPDF}=await import('jspdf');
   const {W,H,M,lineH,fnLineH,fnSize}=PAGE;
   const measCanvas=document.createElement('canvas').getContext('2d');
@@ -296,7 +296,22 @@ export async function exportPdf(r, fmt={}){
     ctx.font='24px Arial'; ctx.textAlign='center'; ctx.fillText(String(pi+1),W/2,H-60);
     pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,W,H);
   });
-  download(pdf.output('blob'),`${safeName(r.analysis.title)}.pdf`);
+  return pdf.output('blob');
+}
+export async function exportPdf(r, fmt={}){
+  download(await buildPdfBlob(r,fmt),`${safeName(r.analysis.title)}.pdf`);
+}
+// دخول إلى ملف PDF عند إنجاز البحث (قاعدة عمر v2.3): يفتح الملف فعليًا
+// في تبويب/عارض جديد، وعند حظر النوافذ أو داخل تطبيق أندرويد يُنزَّل.
+export async function openPdf(r, fmt={}){
+  const blob=await buildPdfBlob(r,fmt);
+  const name=`${safeName(r.analysis.title)}.pdf`;
+  if(window.DzAndroid&&window.DzAndroid.saveFile){ download(blob,name); return 'download'; }
+  const url=URL.createObjectURL(blob);
+  const win=window.open(url,'_blank');
+  if(!win){ download(blob,name); setTimeout(()=>URL.revokeObjectURL(url),4000); return 'download'; }
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+  return 'opened';
 }
 function safeName(s){return (s||'بحث').replace(/[\\/:*?"<>|]/g,'').slice(0,60)||'بحث';}
 function download(blob,name){

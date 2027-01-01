@@ -40,14 +40,18 @@ export function parseTopic(topic){
   const subject = واقع ? واقع[1].trim() : t;
   return { topic: clean(topic), subject, target:'', kind:'generic', algeria, relation: subject };
 }
-function methodFor(specialty){
-  if(/حقوق|سياسية/.test(specialty)) return 'المنهج الوصفي التحليلي مع المنهج المقارن عند الحاجة، بالاعتماد على النصوص القانونية والاجتهاد القضائي والفقه.';
-  if(/هندسة|تكنولوجيا|إعلام آلي|رياضيات/.test(specialty)) return 'المنهج التجريبي/التطبيقي مع التحليل الوصفي للنتائج والمقارنة بالدراسات السابقة.';
-  if(/طب|صحية|طبيعية/.test(specialty)) return 'المنهج الوصفي التحليلي مع مراجعة الأدبيات العلمية المحكمة وتحليل البيانات المتاحة.';
-  if(/إنسانية|اجتماعية|نفس|اجتماع|تاريخ|لغات|إسلامية|فنون/.test(specialty)) return 'المنهج الوصفي التحليلي مع المنهج التاريخي/المقارن حسب طبيعة الموضوع.';
-  return 'المنهج الوصفي التحليلي، مع دراسة حالة تطبيقية على السياق الجزائري عند الإمكان.';
+function methodFor(specialty, caseStudy=false){
+  let m;
+  if(/حقوق|سياسية/.test(specialty)) m='المنهج الوصفي التحليلي مع المنهج المقارن عند الحاجة، بالاعتماد على النصوص القانونية والاجتهاد القضائي والفقه.';
+  else if(/هندسة|تكنولوجيا|إعلام آلي|رياضيات/.test(specialty)) m='المنهج التجريبي/التطبيقي مع التحليل الوصفي للنتائج والمقارنة بالدراسات السابقة.';
+  else if(/طب|صحية|طبيعية/.test(specialty)) m='المنهج الوصفي التحليلي مع مراجعة الأدبيات العلمية المحكمة وتحليل البيانات المتاحة.';
+  else if(/إنسانية|اجتماعية|نفس|اجتماع|تاريخ|لغات|إسلامية|فنون/.test(specialty)) m='المنهج الوصفي التحليلي مع المنهج التاريخي/المقارن حسب طبيعة الموضوع.';
+  else m='المنهج الوصفي التحليلي لتحليل الموضوع في السياق الجزائري.';
+  // دراسة الحالة اختيارية (قاعدة عمر v2.3): لا تُذكر إلا عند تفعيلها
+  if(caseStudy) m=m.replace(/\.$/,'')+'، مع دراسة حالة تطبيقية على السياق الجزائري.';
+  return m;
 }
-export function analyzeTopic({topic,specialty='',level='',language='ar'}){
+export function analyzeTopic({topic,specialty='',level='',language='ar',mabahithCount=3,matalibCount=3,caseStudy=false}){
   const t = clean(topic);
   const p = parseTopic(t);
   const {subject:S, target:T} = p;
@@ -86,9 +90,10 @@ export function analyzeTopic({topic,specialty='',level='',language='ar'}){
       'ارتباطه المباشر بالتخصص والمقياس المدروس.',
       'قلة الدراسات الجزائرية المنظمة في هذا الجانب.',
       'الرغبة في تقديم إضافة علمية قابلة للاستفادة منها.'],
-    method: methodFor(specialty),
+    method: methodFor(specialty,caseStudy),
+    caseStudy:!!caseStudy,
     limits:`الحدود الموضوعية: يقتصر البحث على دراسة «${t}». الحدود المكانية: السياق الجزائري. الحدود الزمانية: السنوات الأخيرة المتاحة في المصادر العلمية.`,
-    plan: proposePlan(t, 3, 3),
+    plan: proposePlan(t, mabahithCount, matalibCount, {caseStudy}),
     references: curatedRefs(specialty, t),
     keywords: keywordsOf(t), language, parsed: p
   };
@@ -96,7 +101,7 @@ export function analyzeTopic({topic,specialty='',level='',language='ar'}){
 const MABHATH_TITLES = [
   p=> p.target ? `الإطار النظري والمفاهيمي ${li(p.subject)} و${li(p.target)}` : `الإطار النظري والمفاهيمي ${li(p.subject)}`,
   p=> `تحليل ${p.relation} في السياق الجزائري`,
-  p=> `الجانب التطبيقي ودراسة الحالة`,
+  (p,caseStudy)=> caseStudy ? 'الجانب التطبيقي ودراسة الحالة' : 'الجانب التطبيقي والتحليل',
   p=> `التحديات والآفاق المستقبلية`,
   p=> `الدراسات السابقة ومناقشة النتائج`,
   p=> `التقييم الشامل والتوصيات العملية`
@@ -104,21 +109,76 @@ const MABHATH_TITLES = [
 const MATALIB_TITLES = [
   ['المفاهيم الأساسية والتعريفات','الخصائص والأهمية','الأهداف والوظائف','التطور التاريخي','الأنواع والتصنيفات'],
   ['العوامل المؤثرة','الآليات والتطبيقات','الواقع الجزائري والمؤشرات','المقارنة مع تجارب دولية','دور المؤسسات والسياسات العمومية'],
-  ['تقديم دراسة الحالة','أدوات جمع البيانات وتحليلها','عرض النتائج ومناقشتها','اختبار الفرضيات','الاستنتاجات التطبيقية'],
+  ['مجالات التطبيق العملية','أدوات التحليل والمؤشرات','عرض النتائج ومناقشتها','اختبار الفرضيات','الاستنتاجات التطبيقية'],
   ['التحديات والصعوبات','المخاطر والقيود','فرص التطوير','الآفاق المستقبلية','مقترحات التحسين'],
   ['عرض الدراسات السابقة','مناقشة أوجه الاتفاق والاختلاف','الفجوة البحثية','الإضافة العلمية لهذا البحث','حدود الدراسات السابقة'],
   ['التقييم الشامل','النتائج العامة','التوصيات العملية','آفاق البحث المستقبلي','خلاصة التقييم']
 ];
-export function proposePlan(topic, nMabahith=3, nMatalib=3){
+const CASE_MATALIB=['تقديم دراسة الحالة','أدوات جمع البيانات وتحليلها','عرض النتائج ومناقشتها','اختبار الفرضيات','الاستنتاجات التطبيقية'];
+export const clampCount=(n,min,max,dflt)=>{const v=parseInt(n,10);return Number.isFinite(v)?Math.min(max,Math.max(min,v)):dflt;};
+// عدد المباحث 1–6 والمطالب 1–5 باختيار الطالب (قاعدة عمر v2.3).
+// دراسة الحالة اختيارية: دون تفعيلها لا يظهر أي محتوى دراسة حالة في الخطة،
+// وعند تفعيلها تكون المبحث التطبيقي (أو مطلبًا إضافيًا إن كان العدد أقل من 3).
+export function proposePlan(topic, nMabahith=3, nMatalib=3, options={}){
+  const caseStudy=!!options.caseStudy;
+  const nB=clampCount(nMabahith,1,6,3), nT=clampCount(nMatalib,1,5,3);
   const p = parseTopic(topic);
   const plan=[];
-  for(let i=0;i<Math.min(6,Math.max(1,nMabahith));i++){
+  for(let i=0;i<nB;i++){
+    const titles=(i===2&&caseStudy)?CASE_MATALIB:MATALIB_TITLES[i];
     const matalib=[];
-    for(let j=0;j<Math.min(5,Math.max(1,nMatalib));j++)
-      matalib.push({id:`m${i+1}t${j+1}`,title:MATALIB_TITLES[i][j],furou:[],content:''});
-    plan.push({id:`b${i+1}`,title:MABHATH_TITLES[i](p),matalib});
+    for(let j=0;j<nT;j++)
+      matalib.push({id:`m${i+1}t${j+1}`,title:titles[j],furou:[],content:'',
+        ...(i===2&&caseStudy&&j===0?{caseStudy:true}:{})});
+    plan.push({id:`b${i+1}`,title:MABHATH_TITLES[i](p,caseStudy),matalib,
+      ...(i===2&&caseStudy?{caseStudy:true}:{})});
+  }
+  if(caseStudy&&nB<3){
+    const last=plan[plan.length-1];
+    last.matalib.push({id:`m${nB}t${last.matalib.length+1}`,title:'دراسة الحالة التطبيقية',furou:[],content:'',caseStudy:true});
   }
   return plan;
+}
+const isCaseTitle=t=>/دراسة الحالة/.test(t||'');
+// تفعيل/إلغاء دراسة الحالة على خطة موجودة مع الحفاظ على تعديلات الطالب
+export function applyCaseStudy(plan, topic='', on=false){
+  const out=(plan||[]).map(b=>({...b,matalib:(b.matalib||[]).map(m=>({...m,furou:[...(m.furou||[])]}))}));
+  if(!out.length) return out;
+  if(on){
+    if(out.some(b=>isCaseTitle(b.title)||b.matalib.some(m=>isCaseTitle(m.title)))) return out;
+    if(out.length>=3){
+      out[2]={...out[2],title:'الجانب التطبيقي ودراسة الحالة',caseStudy:true};
+      if(out[2].matalib.length) out[2].matalib[0]={...out[2].matalib[0],title:'تقديم دراسة الحالة',caseStudy:true};
+    }else{
+      const last=out[out.length-1];
+      last.matalib.push({id:'m'+out.length+'t'+(last.matalib.length+1)+'-case',title:'دراسة الحالة التطبيقية',furou:[],content:'',caseStudy:true});
+    }
+    return out;
+  }
+  out.forEach(b=>{
+    delete b.caseStudy;
+    b.title=(b.title||'').replace(/ودراسة الحالة/g,'والتحليل').replace(/دراسة الحالة/g,'التحليل التطبيقي');
+    b.matalib=b.matalib.filter(m=>!(isCaseTitle(m.title)&&b.matalib.length>1))
+      .map(m=>{const x={...m};delete x.caseStudy;
+        x.title=(x.title||'').replace('تقديم دراسة الحالة','مجالات التطبيق العملية')
+          .replace(/دراسة الحالة/g,'التحليل التطبيقي');return x;});
+  });
+  return out;
+}
+// تغيير عدد المباحث/المطالب مع الحفاظ على العناوين والمحتوى المعدّلين
+export function adjustPlan(plan, topic='', nMabahith=3, nMatalib=3, options={}){
+  const caseStudy=!!options.caseStudy;
+  const proposed=proposePlan(topic,nMabahith,nMatalib,{caseStudy});
+  const out=proposed.map((pb,i)=>{
+    const eb=(plan||[])[i];
+    if(!eb) return pb;
+    const matalib=pb.matalib.map((pm,j)=>{
+      const em=(eb.matalib||[])[j];
+      return em?{...pm,...em,id:em.id||pm.id,furou:em.furou||[]}:pm;
+    });
+    return {...pb,...eb,id:eb.id||pb.id,matalib};
+  });
+  return applyCaseStudy(out,topic,caseStudy);
 }
 
 // ---- توليد محتوى أكاديمي متنوع: زوايا تحليل مختلفة لكل مطلب، بلا تكرار فقرات ----
@@ -232,9 +292,11 @@ export function enrichReference(ref,query=''){return verifyReference(ref,query);
 
 // مراجع البحث: 7–8 مراجع حقيقية فقط (قاعدة عمر) — الأفضل صلةً وتحققًا،
 // وتُستكمل من كتب موثقة عند الحاجة، بلا اختراع أبدًا
-export function selectReferences(refs, specialty='', topic=''){
+export function selectReferences(refs, specialty='', topic='', options={}){
+  const noCase=options.caseStudy===false;
+  const isCaseRef=r=>/دراسة الحالة|case study/i.test((r.title||'')+' '+(r.titleAr||''));
   const seen=new Set(); const uniq=[];
-  (refs||[]).forEach(r=>{ if(!r||!r.title)return;
+  (refs||[]).forEach(r=>{ if(!r||!r.title)return; if(noCase&&isCaseRef(r))return;
     const k=((r.doi||'')+'|'+r.title).toLowerCase().slice(0,90);
     if(seen.has(k))return; seen.add(k); uniq.push(verifyReference(r,topic)); });
   const rank=(x,y)=>
@@ -250,7 +312,7 @@ export function selectReferences(refs, specialty='', topic=''){
   for(const r of ranked){ if(out.length>=8)break; if(!out.includes(r))out.push(r); }
   out=out.slice(0,8);
   if(out.length<7){
-    for(const r0 of curatedPool(specialty, topic)){
+    for(const r0 of curatedPool(specialty, topic)){ if(noCase&&isCaseRef(r0))continue;
       if(out.length>=8)break;
       const r=verifyReference({...r0,source:'كتاب موثق'},topic);
       const k=((r.doi||'')+'|'+r.title).toLowerCase().slice(0,90);
@@ -282,9 +344,23 @@ export function buildIntro(meta, analysis, plan){
   return intro;
 }
 
+// أدوات دراسة الحالة عند تفعيلها فقط: استبيان + جدول تحليل (قاعدة عمر v2.3)
+export function caseStudyExtra(p){
+  const S=p?.subject||'الموضوع';
+  return [
+   `استبيان دراسة الحالة: وُجّه هذا الاستبيان إلى عينة من المعنيين بـ${S} في الحالة المدروسة، ويُجاب عنه بمقياس ليكرت الخماسي (موافق بشدة، موافق، محايد، غير موافق، غير موافق بشدة): 1. تتوفر الإمكانات اللازمة لتطبيق ${S} في المؤسسة. 2. يساهم ${S} في تحسين الأداء وجودة الخدمة. 3. يواجه التطبيق صعوبات تنظيمية وتقنية. 4. يتلقى العاملون تكوينًا كافيًا في هذا المجال. 5. توجد متابعة وتقييم دوري للنتائج.`,
+   '| المحور | المؤشر | طريقة القياس |\n|---|---|---|\n| الإمكانات | توفر الموارد والبنية التحتية | الاستبيان والمقابلة |\n| الأداء | تحسن النتائج وجودة الخدمة | مؤشرات قبل/بعد |\n| الصعوبات | العوائق التنظيمية والتقنية | الاستبيان والملاحظة |\n| التكوين | كفاءة الموارد البشرية | الاستبيان وسجلات التكوين |',
+   'تُحلَّل إجابات الاستبيان بالمتوسطات الحسابية والنسب المئوية، وتُعرض في جداول ورسوم بيانية، ثم تُناقش النتائج في ضوء فرضيات البحث والدراسات السابقة، مع التصريح بحدود العينة وعدم تعميم النتائج خارج الحالة المدروسة إلا بحذر.'
+  ].join('\n\n');
+}
 export function generateResearch(meta, analysis, plan, pages){
   const p = analysis.parsed || parseTopic(meta.topic);
-  const target = Math.round(pages*300); // ~300 كلمة في الصفحة بتنسيق جامعي (14، تباعد 1.5)
+  const caseStudy=!!meta.caseStudy;
+  plan=applyCaseStudy(plan, meta.topic, caseStudy);
+  if(!caseStudy&&analysis.method) analysis={...analysis,
+    method:analysis.method.replace(/،? مع دراسة حالة[^.]*\./g,'.').replace(/دراسة حالة تطبيقية/g,'التحليل التطبيقي')};
+  const caseExtra=caseStudy?caseStudyExtra(p):'';
+  const target = Math.round(pages*300)-wc(caseExtra); // ~300 كلمة/صفحة، واستبيان/جدول دراسة الحالة محسوبان
   const intro = buildIntro(meta, analysis, plan);
   const conclusion = `خلص هذا البحث إلى أن موضوع «${clean(meta.topic)}» يمثل رهانًا علميًا وعمليًا حقيقيًا في السياق الجزائري، وأن آثاره الإيجابية مشروطة بتوفر بيئة تنظيمية وتقنية وبشرية ملائمة، وبتنسيق فعلي بين الجامعة والمؤسسات والهيئات المعنية.\n\nالنتائج:\n1. تأكدت الفرضية الأولى المتعلقة بالأثر الإيجابي للموضوع على الأداء في السياق المدروس.\n2. تبين أن فعالية التطبيقات تتوقف على التكوين والبنية التحتية والتنسيق المؤسساتي.\n3. ما تزال هناك تحديات قائمة، لكنها قابلة للتجاوز بسياسات مدروسة.\n4. تتفق نتائج هذا البحث في مجملها مع ما توصلت إليه الدراسات السابقة، مع خصوصيات يفرضها السياق الجزائري.\n\nالتوصيات:\n1. الاستثمار في تكوين الموارد البشرية المتخصصة.\n2. تطوير البنية التحتية والشراكة بين الجامعة والمؤسسات.\n3. تشجيع البحث العلمي الجزائري في هذا المجال ونشر نتائجه.\n4. إجراء دراسات ميدانية أوسع بعينات أكبر في بحوث مستقبلية.`;
   // توزيع المحتوى على المطالب حتى بلوغ عدد الكلمات المستهدف فعليًا
@@ -292,10 +368,11 @@ export function generateResearch(meta, analysis, plan, pages){
   const flat = [];
   sections.forEach((b,bi)=>b.matalib.forEach((m,mi)=>flat.push({b,m,bi,mi})));
   let total = wc(intro)+wc(conclusion);
+  const allowedDims=DIMENSIONS.map((_,i)=>i).filter(i=>caseStudy||i!==18);
   // الفروع: فقرة لكل فرع تُحتسب من المستهدف
   flat.forEach(({b,m})=>m.furou.forEach((f,fi)=>{
     if(!f.content){
-      f.content = makePara({S:p.subject,T:p.target,rel:p.relation,M:f.title,B:b.title,spec:meta.specialty}, fi+20, 0, 3);
+      f.content = makePara({S:p.subject,T:p.target,rel:p.relation,M:f.title,B:b.title,spec:meta.specialty}, allowedDims[(fi+20)%allowedDims.length], 0, 3);
     }
     total += wc(f.content);
   }));
@@ -308,11 +385,11 @@ export function generateResearch(meta, analysis, plan, pages){
     for(let k=0;k<flat.length;k++){
       if(round>0 && total >= target-40) break;
       const {b,m,bi,mi} = flat[k];
-      const dimIdx = (bi*7 + mi*3 + round*5 + k) % DIMENSIONS.length;
+      const dimIdx = allowedDims[(bi*7 + mi*3 + round*5 + k) % allowedDims.length];
       const ctx = {S:p.subject,T:p.target,rel:p.relation,M:m.title,B:b.title,spec:meta.specialty};
       let para = makePara(ctx, dimIdx, round, maxSent);
       let guard=0;
-      while(used.has(para) && guard<8){ para = makePara(ctx, (dimIdx+guard+1)%DIMENSIONS.length, round+guard+1, maxSent); guard++; }
+      while(used.has(para) && guard<8){ para = makePara(ctx, allowedDims[(allowedDims.indexOf(dimIdx)+guard+1)%allowedDims.length], round+guard+1, maxSent); guard++; }
       used.add(para);
       m.paras.push(para);
       total += wc(para);
@@ -320,13 +397,21 @@ export function generateResearch(meta, analysis, plan, pages){
     round++;
   }
   sections.forEach(b=>b.matalib.forEach(m=>{ m.content = m.paras.join('\n\n'); delete m.paras; }));
+  if(caseStudy&&caseExtra){
+    let done=false;
+    for(const b of sections){ if(done)break;
+      for(const m of b.matalib){ if(m.caseStudy||isCaseTitle(m.title)||b.caseStudy){
+        m.content=(m.content?m.content+'\n\n':'')+caseExtra; done=true; break; } } }
+    if(!done&&sections.length){const last=sections[sections.length-1].matalib;
+      if(last.length)last[last.length-1].content+='\n\n'+caseExtra;}
+  }
   // تهميش أسفل كل صفحة: هوامش من المراجع الحقيقية مرساة في فقرات النص
   // (رقم مرتفع في النص يقابله الهامش أسفل صفحته) وتوزع على المطالب
   // مراجع البحث 7–8 حقيقية، والتهميش في جميع صفحات المطالب:
   // هامش مرسًى في كل فقرة من فقرات المطالب والفروع فقط (الخاتمة بدون تهميش)،
   // فيظهر أسفل كل صفحة محتوى برقم مرتفع في النص، وترقيمه يتجدد كل صفحة.
   // المقدمة وخطة البحث والغلاف بلا تهميش (قواعد عمر السابقة).
-  const refs=selectReferences(analysis.references||[], meta.specialty, meta.topic);
+  const refs=selectReferences(analysis.references||[], meta.specialty, meta.topic, {caseStudy});
   const footnotes=[];
   if(refs.length){
     const anchors=[];

@@ -1,4 +1,4 @@
-import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences,classifyOrigin,translateTitle,verifyReference} from '../src/engine.js';
+import {analyzeTopic,generateResearch,proposePlan,adjustPlan,applyCaseStudy,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences,classifyOrigin,translateTitle,verifyReference} from '../src/engine.js';
 import {curatedRefs,UNIVERSITIES,FACULTIES,facultiesOf,departmentsOf,ARABIC_BOOKS} from '../src/data.js';
 import * as C from '../src/citation.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
@@ -281,4 +281,43 @@ ok(UNIVERSITIES.length===67,'citation universities populated: '+UNIVERSITIES.len
 ok(UNIVERSITIES.every(u=>facultiesOf(u).length>0),'every university has faculties for citation select');
 ok(UNIVERSITIES.every(u=>facultiesOf(u).every(f=>departmentsOf(f).length>0)),'every faculty has departments for citation select');
 ok(!!UNIVERSITIES[0]&&!!facultiesOf(UNIVERSITIES[0])[0]&&!!departmentsOf(facultiesOf(UNIVERSITIES[0])[0])[0],'citation default university/faculty/department selected');
+
+// ---- v2.3.0 عدد المباحث + دراسة حالة اختيارية + دخول PDF ----
+ok(proposePlan(meta.topic,1,1).length===1&&proposePlan(meta.topic,1,1)[0].matalib.length===1,'v2.3 plan min 1x1');
+ok(proposePlan(meta.topic,6,5).every(b=>b.matalib.length===5),'v2.3 plan max 6x5');
+ok(proposePlan(meta.topic,99,99).length===6&&proposePlan(meta.topic,0,0)[0].matalib.length===1,'v2.3 counts clamped 1-6 / 1-5');
+const aCustom=analyzeTopic({...meta,mabahithCount:5,matalibCount:2});
+ok(aCustom.plan.length===5&&aCustom.plan.every(b=>b.matalib.length===2),'v2.3 analyze respects chosen counts 5x2');
+const edited=proposePlan(meta.topic,3,3); edited[0].title='عنوان معدّل من الطالب';
+const grown=adjustPlan(edited,meta.topic,5,4,{});
+ok(grown.length===5&&grown.every(b=>b.matalib.length===4)&&grown[0].title==='عنوان معدّل من الطالب','v2.3 adjustPlan grows preserving edits');
+const shrunk=adjustPlan(grown,meta.topic,2,2,{});
+ok(shrunk.length===2&&shrunk.every(b=>b.matalib.length===2)&&shrunk[0].title==='عنوان معدّل من الطالب','v2.3 adjustPlan shrinks preserving edits');
+// بدون دراسة حالة افتراضيًا: لا أثر لها في الخطة/المنهج/المحتوى/المراجع
+ok(!JSON.stringify(a.plan).includes('دراسة الحالة')&&!a.method.includes('دراسة حالة'),'v2.3 default analysis has NO case study');
+const rNoCase=generateResearch(meta,a,a.plan,10);
+const noCaseText=JSON.stringify([rNoCase.plan,rNoCase.intro,rNoCase.conclusion,rNoCase.analysis.method,rNoCase.references.map(x=>x.title+' '+(x.titleAr||''))]);
+ok(!noCaseText.includes('دراسة الحالة')&&!/case study/i.test(noCaseText),'v2.3 generated research without case study anywhere');
+ok(rNoCase.references.length>=7,'v2.3 refs still 7-8 without case refs: '+rNoCase.references.length);
+// خطة قديمة فيها دراسة حالة + مفتاح مغلق => تُزال عند التوليد
+const rStripped=generateResearch({...meta,caseStudy:false},a,proposePlan(meta.topic,3,3,{caseStudy:true}),10);
+ok(!JSON.stringify(rStripped.plan).includes('دراسة الحالة'),'v2.3 legacy case plan stripped when toggle OFF');
+// تفعيل دراسة الحالة: مبحث تطبيقي + استبيان + جدول
+const aCase=analyzeTopic({...meta,caseStudy:true});
+ok(aCase.plan[2].title.includes('دراسة الحالة')&&aCase.method.includes('دراسة حالة'),'v2.3 case ON in plan+method');
+const rCase=generateResearch({...meta,caseStudy:true},aCase,aCase.plan,10);
+const caseText=JSON.stringify(rCase.plan);
+ok(caseText.includes('دراسة الحالة')&&caseText.includes('استبيان دراسة الحالة')&&caseText.includes('| المحور |'),'v2.3 case ON adds questionnaire+table');
+ok(rCase.wordCount>=2800&&rCase.wordCount<=3300,'v2.3 case research word count sane: '+rCase.wordCount);
+// عدد مباحث صغير + دراسة حالة => مطلب إضافي، وإلغاؤها يزيله
+const smallCase=proposePlan(meta.topic,2,2,{caseStudy:true});
+ok(smallCase.length===2&&smallCase[1].matalib.length===3&&smallCase[1].matalib[2].title.includes('دراسة الحالة'),'v2.3 case مطلب added when mabahith<3');
+ok(!JSON.stringify(applyCaseStudy(smallCase,meta.topic,false)).includes('دراسة الحالة'),'v2.3 toggling OFF removes case مطلب');
+ok(JSON.stringify(applyCaseStudy(proposePlan(meta.topic,4,3),meta.topic,true)).includes('دراسة الحالة'),'v2.3 toggling ON adds case to existing plan');
+// مذكرة defaults remain
+ok(F.thesisStructure('licence').mabahith===3&&F.thesisStructure('master').mabahith===4,'v2.3 thesis defaults unchanged');
+// دخول إلى ملف PDF: بناء blob فعلي (canvas/jsPDF في المتصفح؛ هنا نتحقق من الواجهة)
+const exp=await import('../src/export.js');
+ok(typeof exp.openPdf==='function'&&typeof exp.buildPdfBlob==='function'&&typeof exp.exportPdf==='function','v2.3 openPdf/buildPdfBlob/exportPdf wired');
+
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);

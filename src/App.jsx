@@ -1,8 +1,8 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS,FACULTIES,facultiesOf,departmentsOf,ARABIC_BOOKS} from './data.js';
 import {SOURCE_TYPES,buildCitation,auditCitations,findDuplicates,missingFields,verificationDegree,extractGuideRules,isFootnoteSystem,orderBibliography} from './citation.js';
-import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal,verifyReference,ORIGIN_LABEL} from './engine.js';
-import {exportDocx,exportPdf,exportPptx,ord,paginateResearch,numberedFootnotes} from './export.js';
+import {analyzeTopic,proposePlan,adjustPlan,applyCaseStudy,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal,verifyReference,ORIGIN_LABEL} from './engine.js';
+import {exportDocx,exportPdf,openPdf,exportPptx,ord,paginateResearch,numberedFootnotes} from './export.js';
 import {DOC_TYPES,thesisStructure,similarityReport,translateText,parseTableData,chartBars,markdownTable,
  analyzeSurvey,parseSurveyCsv,surveySummaryText,encodeShare,decodeShare,UNIVERSITY_PRESETS,THEMES,
  summarizeText,extractPdfText,defenseQuestions,comparePlan,PLAN_TEMPLATES,asjpSearchLinks,proofreadLocal,proofreadApi,
@@ -93,6 +93,7 @@ export default function App(){
   const [profile,setProfile]=useState(()=>load('dzr_profile',{name:'',email:'',university:'',specialty:'',aiKey:''}));
   const [custom,setCustom]=useState(()=>load('dzr_custom',{universities:[],specialties:[],library:[]}));
   const [current,setCurrent]=useState(null);
+  const [justDone,setJustDone]=useState(false);
   const [toast,setToast]=useState('');
   const [themeId,setThemeId]=useState(()=>{const t=load('dzr_theme','deepgreen');return t==='plum'?'deepgreen':t;});
   useEffect(()=>{const t=THEMES.find(x=>x.id===themeId)||THEMES[0];
@@ -125,21 +126,21 @@ export default function App(){
       <button key={v} className={view===v?'active':''} onClick={()=>setView(v)}><IconTile d={ic} tone={tone} size="sm"/>{l}</button>))}</nav>
     <main>
       {view==='home'&&<Home go={setView} count={researches.length}/>}
-      {view==='new'&&<NewResearch custom={custom} profile={profile} onDone={r=>{upsert(r);setView('editor');notify('تم إنشاء البحث — يمكنك تحريره وتصديره');}} notify={notify}/>}
-      {view==='mine'&&<Mine researches={researches} setResearches={setResearches} open={r=>{setCurrent(r);setView('editor');}} notify={notify}/>}
-      {view==='editor'&&current&&<Editor r={current} save={upsert} notify={notify}/>}
+      {view==='new'&&<NewResearch custom={custom} profile={profile} onDone={r=>{upsert(r);setJustDone(true);setView('editor');notify('تم إنجاز البحث — ادخل إلى ملف PDF أو حرّره');}} notify={notify}/>}
+      {view==='mine'&&<Mine researches={researches} setResearches={setResearches} open={r=>{setCurrent(r);setJustDone(false);setView('editor');}} notify={notify}/>}
+      {view==='editor'&&current&&<Editor r={current} save={upsert} notify={notify} justDone={justDone}/>}
       {view==='library'&&<Library custom={custom} notify={notify}/>}
       {view==='universities'&&<Universities custom={custom} notify={notify}/>}
       {view==='specialties'&&<ListPage title="التخصصات الجامعية" items={[...SPECIALTIES,...custom.specialties]} icon={I.spec}/>}
       {view==='citation'&&<CitationStudio researches={researches} notify={notify}/>}
-      {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark}/>}
+      {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setJustDone(false);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark}/>}
       {view==='posts'&&<Posts profile={profile} notify={notify}/>}
       {view==='stats'&&<Stats researches={researches}/>}
       {view==='help'&&<Help/>}
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.2.1 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
+    <footer>DZ RESEARCH v2.3.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -177,7 +178,7 @@ function Field({label,children}){return(<label className="field"><span>{label}</
 function NewResearch({custom,profile,onDone,notify}){
   const [step,setStep]=useState(1);
   const [meta,setMeta]=useState({topic:'',university:profile.university||'',faculty:'',department:'',specialty:profile.specialty||'العلوم الاقتصادية',
-    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',students:[],groupResearch:false,supervisor:'',year:'2026 / 2027',citationStyle:'traditional',footnoteNumbering:'restart'});
+    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',students:[],groupResearch:false,supervisor:'',year:'2026 / 2027',citationStyle:'traditional',footnoteNumbering:'restart',mabahithCount:3,matalibCount:3,caseStudy:false});
   const [analysis,setAnalysis]=useState(null);
   const [type,setType]=useState('normal'); const [pages,setPages]=useState(10);
   const [refsLoading,setRefsLoading]=useState(false);
@@ -187,11 +188,18 @@ function NewResearch({custom,profile,onDone,notify}){
     const a=analyzeTopic(meta); setAnalysis(a); setStep(2);
     setRefsLoading(true);
     const live=await fetchReferences(meta.topic,8,meta.specialty);
-    if(live.length) setAnalysis(prev=>prev?{...prev,references:selectReferences([...live,...prev.references],meta.specialty,meta.topic)}:prev);
+    if(live.length) setAnalysis(prev=>prev?{...prev,references:selectReferences([...live,...prev.references],meta.specialty,meta.topic,{caseStudy:meta.caseStudy})}:prev);
     setRefsLoading(false);
   };
   const setA=(k,v)=>setAnalysis(a=>({...a,[k]:v}));
   const setPlan=plan=>setAnalysis(a=>({...a,plan}));
+  const setCounts=(nb,nt)=>{setMeta(m=>({...m,mabahithCount:nb,matalibCount:nt}));
+    if(analysis)setPlan(adjustPlan(analysis.plan,meta.topic,nb,nt,{caseStudy:meta.caseStudy}));};
+  const setCaseStudy=on=>{set('caseStudy',on);
+    if(analysis){setPlan(applyCaseStudy(analysis.plan,meta.topic,on));
+      setAnalysis(a=>({...a,caseStudy:on,method:on
+        ?((a.method||'').includes('دراسة حالة')?a.method:(a.method||'المنهج الوصفي التحليلي').replace(/\.$/,'')+'، مع دراسة حالة تطبيقية على السياق الجزائري.')
+        :(a.method||'').replace(/،? مع دراسة حالة[^.]*\./g,'.')}));}};
   const generate=()=>{
     const p=type==='detailed'?30:type==='normal'?10:type==='licence'?40:type==='master'?70:pages;
     const docType=type==='licence'||type==='master'?type:'research';
@@ -249,7 +257,9 @@ function NewResearch({custom,profile,onDone,notify}){
       {isFootnoteSystem(meta.citationStyle)&&<Field label="ترقيم الحواشي"><select value={meta.footnoteNumbering} onChange={e=>set('footnoteNumbering',e.target.value)}>
         <option value="restart">يتجدد كل صفحة (1، 2، 3)</option><option value="continuous">متسلسل عبر البحث</option></select></Field>}
     </div>
-    <p className="muted">كل المعلومات اختيارية عدا عنوان البحث — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف.</p>
+    <PlanOptions mabahithCount={meta.mabahithCount} matalibCount={meta.matalibCount} caseStudy={meta.caseStudy}
+      onCounts={setCounts} onCaseStudy={setCaseStudy}/>
+    <p className="muted">كل المعلومات اختيارية عدا عنوان البحث — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف. عدد المباحث والمطالب ودراسة الحالة يمكنك تغييرها أيضًا في خطة البحث بعد التحليل.</p>
     <button className="primary big" onClick={analyze}><Icon d={I.search}/> تحليل موضوع البحث</button></section>);
   return(<section className="panel"><SectionTitle icon={I.search} tone="navy">تحليل الموضوع — راجع وعدّل قبل الإنشاء</SectionTitle>
     <p className="muted">مقترحات محرك التحليل المحلي الذكي{profile.aiKey?' (مفتاح AI الخارجي محفوظ في حسابك)':''}. لن يبدأ إنشاء البحث الكامل إلا بعد موافقتك على الخطة.</p>
@@ -262,15 +272,17 @@ function NewResearch({custom,profile,onDone,notify}){
       <Field label="المنهج العلمي"><textarea rows={3} value={analysis.method} onChange={e=>setA('method',e.target.value)}/></Field>
     </div>
     <SectionTitle level={3} icon={I.layers} tone="teal">خطة البحث — مباحث ومطالب فقط (بلا فصول)</SectionTitle>
-    <PlanEditor plan={analysis.plan} setPlan={setPlan} topic={meta.topic}/>
+    <PlanEditor plan={analysis.plan} setPlan={setPlan} topic={meta.topic}
+      mabahithCount={meta.mabahithCount} matalibCount={meta.matalibCount} caseStudy={meta.caseStudy}
+      onCounts={setCounts} onCaseStudy={setCaseStudy}/>
     <SectionTitle level={3} icon={I.sliders} tone="gold">نوع البحث</SectionTitle>
     <div className="type-row">
       {[['normal','البحث العادي','حوالي 10 صفحات (نحو 3000 كلمة)',I.file,'teal'],['detailed','البحث المفصل','حوالي 30 صفحة (نحو 9000 كلمة)',I.book,'navy'],
         ['licence','مذكرة تخرج ليسانس','قالب كامل حوالي 40 صفحة، 3 مباحث وجانب تطبيقي',I.graduation,'plum'],
-        ['master','مذكرة تخرج ماستر','قالب كامل حوالي 70 صفحة، 4 مباحث ودراسة حالة',I.graduation,'rust'],
+        ['master','مذكرة تخرج ماستر','قالب كامل حوالي 70 صفحة، 4 مباحث (دراسة الحالة اختيارية)',I.graduation,'rust'],
         ['custom','مخصص','اختر عدد الصفحات (نحو 300 كلمة/صفحة)',I.sliders,'gold']].map(([v,t,d,ic,tone])=>(
         <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>{setType(v);
-          if(v==='licence'||v==='master'){const st=thesisStructure(v);setPlan(proposePlan(meta.topic,st.mabahith,st.matalib));}
+          if(v==='licence'||v==='master'){const st=thesisStructure(v);setMeta(m=>({...m,mabahithCount:st.mabahith,matalibCount:st.matalib}));setPlan(proposePlan(meta.topic,st.mabahith,st.matalib,{caseStudy:meta.caseStudy}));}
         }}><IconTile d={ic} tone={tone}/><b>{t}</b><small>{d}</small></button>))}
     </div>
     {type==='custom'&&<Field label={`عدد الصفحات: ${pages}`}><input type="range" min="5" max="60" value={pages} onChange={e=>setPages(+e.target.value)}/></Field>}
@@ -282,14 +294,39 @@ function NewResearch({custom,profile,onDone,notify}){
       <button className="primary big" onClick={generate}><Icon d={I.check}/> أوافق على الخطة — أنشئ البحث</button>
     </div></section>);
 }
-function PlanEditor({plan,setPlan,topic}){
+function CountChooser({label,value,min,max,onChange}){
+  return(<div className="count-chooser">
+    <span className="count-label">{label}</span>
+    <div className="count-controls">
+      <button type="button" aria-label={`إنقاص ${label}`} disabled={value<=min} onClick={()=>onChange(value-1)}><Icon d={I.minus} s={18}/></button>
+      <select aria-label={label} value={value} onChange={e=>onChange(+e.target.value)}>
+        {Array.from({length:max-min+1},(_,i)=>min+i).map(n=><option key={n} value={n}>{n}</option>)}
+      </select>
+      <button type="button" aria-label={`زيادة ${label}`} disabled={value>=max} onClick={()=>onChange(value+1)}><Icon d={I.plus} s={18}/></button>
+    </div>
+  </div>);
+}
+function PlanOptions({mabahithCount,matalibCount,caseStudy,onCounts,onCaseStudy}){
+  return(<div className="plan-options">
+    <CountChooser label="عدد المباحث" value={mabahithCount} min={1} max={6}
+      onChange={n=>onCounts(n,matalibCount)}/>
+    <CountChooser label="المطالب في كل مبحث" value={matalibCount} min={1} max={5}
+      onChange={n=>onCounts(mabahithCount,n)}/>
+    <div className="case-toggle">
+      <span><b>إضافة دراسة حالة</b><small>{caseStudy?'مفعّلة: مبحث/مطلب دراسة حالة مع استبيان وجدول تحليل':'بدون دراسة حالة (اختياري)'}</small></span>
+      <button type="button" role="switch" aria-checked={caseStudy} aria-label="إضافة دراسة حالة"
+        className={'switch'+(caseStudy?' on':'')} onClick={()=>onCaseStudy(!caseStudy)}><span className="knob"/></button>
+    </div>
+  </div>);
+}
+function PlanEditor({plan,setPlan,topic,mabahithCount,matalibCount,caseStudy,onCounts,onCaseStudy}){
   const upd=(bi,fn)=>setPlan(plan.map((b,i)=>i===bi?fn({...b,matalib:[...b.matalib]}):b));
   return(<div className="plan">
+    <PlanOptions mabahithCount={mabahithCount||plan.length} matalibCount={matalibCount||plan[0]?.matalib.length||3}
+      caseStudy={!!caseStudy} onCounts={onCounts} onCaseStudy={onCaseStudy}/>
     <div className="actions">
-      <span>عدد المباحث: {plan.length}</span>
-      <button disabled={plan.length>=6} onClick={()=>setPlan(proposePlan(topic,plan.length+1,plan[0]?.matalib.length||3))}><Icon d={I.plus} s={16}/> مبحث</button>
-      <button disabled={plan.length<=1} onClick={()=>setPlan(plan.slice(0,-1))}><Icon d={I.minus} s={16}/> مبحث</button>
-      <button onClick={()=>setPlan(proposePlan(topic,plan.length,plan[0]?.matalib.length||3))}><Icon d={I.refresh} s={16}/> اقتراح تلقائي</button>
+      <span>الخطة الحالية: {plan.length} مباحث · {plan.reduce((n,b)=>n+b.matalib.length,0)} مطالب{caseStudy?' · مع دراسة حالة':' · بدون دراسة حالة'}</span>
+      <button onClick={()=>setPlan(proposePlan(topic,plan.length,matalibCount||3,{caseStudy}))}><Icon d={I.refresh} s={16}/> اقتراح تلقائي</button>
     </div>
     {plan.map((b,bi)=>(<div key={b.id} className="mabhath">
       <div className="row"><IconTile d={I.layers} tone="navy" size="sm"/><b>المبحث {ord(bi+1)}:</b>
@@ -342,11 +379,11 @@ function Mine({researches,setResearches,open,notify}){
       <small>{r.meta.specialty} · {r.estimatedPages} صفحة تقريبًا · {r.wordCount} كلمة</small>
       <small>أُنشئ: {new Date(r.createdAt).toLocaleDateString('ar-DZ')} · آخر تعديل: {new Date(r.updatedAt).toLocaleDateString('ar-DZ')}</small>
       <div className="actions"><button className="primary" onClick={()=>open(r)}><Icon d={I.edit} s={16}/> فتح وتحرير</button>
-        <button onClick={()=>exportDocx(r)}><Icon d={I.file} s={16}/> Word</button><button onClick={()=>exportPdf(r)}><Icon d={I.down} s={16}/> PDF</button>
+        <button onClick={()=>exportDocx(r)}><Icon d={I.file} s={16}/> Word</button><button className="primary" onClick={async()=>{const how=await openPdf(r);notify(how==='opened'?'فُتح ملف PDF':'نُزّل ملف PDF');}}><Icon d={I.file} s={16}/> دخول إلى ملف PDF</button>
         <button aria-label="حذف" onClick={()=>{if(confirm('حذف هذا البحث نهائيًا؟'))setResearches(researches.filter(x=>x.id!==r.id));}}><Icon d={I.trash} s={17}/></button></div>
     </div>))}</div></section>);
 }
-function Editor({r:initial,save,notify}){
+function Editor({r:initial,save,notify,justDone}){
   const [r,setR]=useState(()=>({...initial,footnotes:(initial.footnotes||[]).map((f,i)=>({id:'fn-old-'+i,...f}))}));
   const preset0=UNIVERSITY_PRESETS.find(p=>p.id===initial.meta.preset)||UNIVERSITY_PRESETS[0];
   const [fmt,setFmt]=useState({font:preset0.font,spacing:preset0.spacing});
@@ -365,8 +402,17 @@ function Editor({r:initial,save,notify}){
   const fnNumbered=numberedFootnotes(r);
   const fnPageInfo=useMemo(()=>{const map={};paginateResearch(r).forEach((pg,pi)=>(pg.footnotes||[]).forEach(f=>{map[f.id]={page:pi+1,n:f.pageN};}));return map;},[r]);
   const searchRefs=async()=>{setSearching(true);setFound(await fetchReferences(refQuery,10));setSearching(false);};
+  const enterPdf=async()=>{try{const how=await openPdf(r,fmt);
+    notify(how==='opened'?'فُتح ملف PDF في تبويب جديد':'نُزّل ملف PDF على جهازك');}
+    catch(e){notify('تعذر إنشاء ملف PDF — حاول مرة أخرى');}};
   return(<section className="panel editor"><SectionTitle icon={I.edit} tone="navy">محرر البحث</SectionTitle>
     <p className="muted">{r.wordCount} كلمة · حوالي {r.estimatedPages} صفحة · حفظ تلقائي على جهازك</p>
+    {justDone&&<div className="done-banner">
+      <span><b>تم إنجاز البحث</b><small>{r.analysis.title} · {r.plan.length} مباحث{r.meta.caseStudy?' · مع دراسة حالة':' · بدون دراسة حالة'}</small></span>
+      <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول إلى ملف PDF</button>
+      <button onClick={()=>exportPdf(r,fmt)}><Icon d={I.down} s={17}/> تحميل PDF</button>
+      <button onClick={()=>exportDocx(r,fmt)}><Icon d={I.file} s={17}/> تحميل Word</button>
+    </div>}
     <SectionTitle level={3} icon={I.bookmark} tone="plum">صفحة الغلاف</SectionTitle>
     <div className="form-grid">
       {[['university','الجامعة'],['faculty','الكلية'],['department','القسم'],['module','المقياس'],['student','إعداد الطالب'],['supervisor','إشراف الأستاذ'],['year','السنة الجامعية']].map(([k,l])=>(
@@ -445,7 +491,8 @@ function Editor({r:initial,save,notify}){
     <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 أسفل كل صفحة برقم مرتفع في النص وترقيم يتجدد كل صفحة (1، 2، 3) · مقدمة وحدها بلا تهميش · خطة وحدها · كل مطلب في صفحة · هوامش 2.5 سم · في المعاينة وWord وPDF.</p>
     <div className="actions">
       <button className="primary big" onClick={()=>exportDocx(r,fmt)}><Icon d={I.file}/> تصدير Word DOCX</button>
-      <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تصدير PDF</button>
+      <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول إلى ملف PDF</button>
+      <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تحميل PDF</button>
       <button onClick={()=>setPreview(!preview)}><Icon d={I.eye} s={17}/>{preview?'إخفاء معاينة الصفحات':'معاينة الصفحات والتهميش'}</button>
       <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),350);}}><Icon d={I.printer} s={17}/> طباعة</button>
       <button className="primary big" onClick={()=>exportPptx(r)}><Icon d={I.presentation}/> عرض تقديمي PowerPoint</button>
@@ -517,7 +564,9 @@ function Help(){return(<section className="panel"><SectionTitle icon={I.help} to
     <li><b>اختر نوع البحث</b>: عادي 10 صفحات، مفصل 30 صفحة، أو عدد مخصص.</li>
     <li><b>حرّر بحثك</b>: فقرات، جداول، اقتباسات، ومراجع حقيقية من Crossref وOpenAlex.</li>
     <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة نصف صفحة في صفحة وحدها، بلا أسئلة فرعية وبلا تهميش، مع إشكالية سؤال واحد حول البحث؛ خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش في جميع صفحات المطالب أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص، من 7–8 مراجع حقيقية.</li>
-    <li><b>صدّر</b> Word DOCX قابلًا للتحرير أو PDF جاهزًا للطباعة بتنسيق جامعي.</li>
+    <li><b>عدد المباحث والمطالب</b>: اختر من 1 إلى 6 مباحث ومن 1 إلى 5 مطالب في كل مبحث بأزرار الزيادة والنقصان أو الاختيار المباشر، في إنشاء البحث أو في خطة البحث.</li>
+    <li><b>دراسة الحالة اختيارية</b>: مفتاح «إضافة دراسة حالة» مغلق افتراضيًا فيكون البحث بدون دراسة حالة؛ فعّله فقط إن طلبها أستاذك فتُضاف مع استبيان وجدول تحليل.</li>
+    <li><b>عند إنجاز البحث</b> اضغط «دخول إلى ملف PDF» لفتح ملف البحث مباشرة، أو «تحميل PDF» لتنزيله، وWord DOCX قابل للتحرير بتنسيق جامعي.</li>
   </ol>
   <SectionTitle level={3} icon={I.footnote} tone="gold">نظام التهميش والتوثيق الأكاديمي</SectionTitle>
   <ul className="help">

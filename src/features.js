@@ -8,7 +8,7 @@ export const DOC_TYPES=[
  {id:'master',label:'مذكرة تخرج ماستر',pages:70}];
 export function thesisStructure(docType){
  if(docType==='licence')return{mabahith:3,matalib:3,note:'مذكرة ليسانس: مقدمة نصف صفحة، 3 مباحث، جانب تطبيقي، خاتمة ومراجع 7–8.'};
- if(docType==='master')return{mabahith:4,matalib:3,note:'مذكرة ماستر: مقدمة نصف صفحة، 4 مباحث، دراسة حالة واستبيان، خاتمة ومراجع 7–8.'};
+ if(docType==='master')return{mabahith:4,matalib:3,note:'مذكرة ماستر: مقدمة نصف صفحة، 4 مباحث (دراسة الحالة اختيارية)، خاتمة ومراجع 7–8.'};
  return{mabahith:3,matalib:3,note:'بحث جامعي: مباحث ومطالب، مقدمة نصف صفحة، تهميش أسفل كل صفحة.'};
 }
 
@@ -189,10 +189,10 @@ export function defenseQuestions(r){
 
 /* 13) مقارنة خطة بخطط جامعات */
 export const PLAN_TEMPLATES=[
- {id:'classic',label:'الخطة الكلاسيكية الجزائرية',mabahith:['الإطار النظري والمفاهيمي','تحليل الموضوع في السياق الجزائري','الجانب التطبيقي ودراسة الحالة']},
+ {id:'classic',label:'الخطة الكلاسيكية الجزائرية',mabahith:['الإطار النظري والمفاهيمي','تحليل الموضوع في السياق الجزائري','الجانب التطبيقي والتحليل']},
  {id:'imrad',label:'خطة IMRAD معدّلة بالمباحث',mabahith:['الإطار النظري والدراسات السابقة','المنهجية وأدوات الدراسة','عرض النتائج ومناقشتها']},
  {id:'law',label:'خطة الحقوق (ثنائية)',mabahith:['الإطار القانوني والمفاهيمي','التطبيقات والاجتهاد القضائي']},
- {id:'master',label:'خطة مذكرة ماستر موسعة',mabahith:['الإطار النظري والمفاهيمي','تحليل الموضوع','الدراسة الميدانية','النتائج والتوصيات']}];
+ {id:'master',label:'خطة مذكرة ماستر موسعة',mabahith:['الإطار النظري والمفاهيمي','تحليل الموضوع','الجانب التطبيقي والتحليل','النتائج والتوصيات']}];
 export function comparePlan(plan){
  return PLAN_TEMPLATES.map(t=>({template:t,
    match:Math.round(Math.min(plan.length,t.mabahith.length)/Math.max(plan.length,t.mabahith.length)*100),
