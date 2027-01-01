@@ -80,3 +80,41 @@ a.primary{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .apk-btn{margin-inline-start:10px;background:#c9a227;border-color:#c9a227;color:#10233a}
 footer a{color:inherit;font-weight:700}
 a.big{font-size:17px;padding:13px 22px;font-weight:700;border-radius:8px;border:1px solid}
+
+/* Professional unified icon system v1.6.0 */
+.ic{flex:none;vertical-align:middle}
+.tile{position:relative;width:48px;height:48px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none;
+  box-shadow:0 6px 14px rgba(11,61,92,.22),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,0,0,.14)}
+.tile::after{content:'';position:absolute;inset:3px;border:1px solid rgba(255,255,255,.28);border-radius:6px;pointer-events:none}
+.tile-sm{width:32px;height:32px;border-radius:7px;box-shadow:0 3px 8px rgba(11,61,92,.20),inset 0 1px 0 rgba(255,255,255,.35)}
+.tile-sm::after{inset:2px;border-radius:5px}
+.tile-lg{width:58px;height:58px;border-radius:9px}
+.tone-navy{background:linear-gradient(145deg,#12567f,#0b3d5c)}
+.tone-gold{background:linear-gradient(145deg,#dcb83e,#a8841a)}
+.tone-teal{background:linear-gradient(145deg,#12836f,#0a5c4e)}
+.tone-plum{background:linear-gradient(145deg,#6d4c9f,#4a2f73)}
+.tone-rust{background:linear-gradient(145deg,#c05a2e,#8f3d1a)}
+.tone-slate{background:linear-gradient(145deg,#5b7186,#3c4f61)}
+.mainnav button{font-weight:600}
+.mainnav button.active .tile{box-shadow:0 3px 8px rgba(0,0,0,.28),inset 0 0 0 2px rgba(255,255,255,.55)}
+.card .tile-lg{margin-bottom:2px}
+.card:hover .tile{transform:translateY(-1px)}
+.card .tile{transition:transform .15s ease}
+.section-title{display:flex;align-items:center;gap:10px;line-height:1.5}
+h2.section-title{font-size:23px;margin:4px 0 16px}
+h3.section-title{font-size:18px;margin:22px 0 12px}
+.matlab-title{display:flex;align-items:center;gap:8px}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+.hero-chips span{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.30);
+  color:#fff;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600}
+.hero-chips .ic{color:#f2d67c}
+.notice{display:flex;gap:10px;align-items:flex-start}
+.notice .ic{flex:none;margin-top:3px}
+.badge{display:inline-flex;align-items:center;gap:5px}
+.badge-origin{background:var(--accent)}
+.src-link{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.toast{display:flex;align-items:center;gap:8px}
+.type-card .tile{margin-bottom:4px}
+footer a{display:inline-flex;align-items:center;gap:5px}
+button .ic,a.btn .ic{flex:none}
+@media print{.tile,.hero-chips{display:none!important}}
