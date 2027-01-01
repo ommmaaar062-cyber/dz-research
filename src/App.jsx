@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
-import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
+import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS,FACULTIES,facultiesOf,departmentsOf,ARABIC_BOOKS} from './data.js';
+import {SOURCE_TYPES,buildCitation,auditCitations,findDuplicates,missingFields,verificationDegree,extractGuideRules,isFootnoteSystem,orderBibliography} from './citation.js';
 import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal,verifyReference,ORIGIN_LABEL} from './engine.js';
 import {exportDocx,exportPdf,exportPptx,ord,paginateResearch,numberedFootnotes} from './export.js';
 import {DOC_TYPES,thesisStructure,similarityReport,translateText,parseTableData,chartBars,markdownTable,
@@ -106,7 +107,7 @@ export default function App(){
   const upsert=r=>{r.updatedAt=new Date().toISOString();r.wordCount=countWords(r);r.estimatedPages=Math.max(1,Math.round(r.wordCount/300));
     setResearches(prev=>{const i=prev.findIndex(x=>x.id===r.id); if(i>=0){const c=[...prev];c[i]=r;return c;} return [r,...prev];}); setCurrent({...r});};
   const nav=[['home','الرئيسية',I.home,'navy'],['new','بحث جديد',I.plus,'gold'],['mine','بحوثي السابقة',I.folder,'teal'],['library','المكتبة العلمية',I.lib,'plum'],
-    ['universities','الجامعات الجزائرية',I.uni,'navy'],['specialties','التخصصات',I.spec,'rust'],['tools','أدوات البحث',I.wand,'gold'],['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
+    ['universities','الجامعات الجزائرية',I.uni,'navy'],['specialties','التخصصات',I.spec,'rust'],['tools','أدوات البحث',I.wand,'gold'],['citation','التهميش والتوثيق',I.footnote,'plum'],['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
   return(<div className="app">
     <header className="topbar">
       <button className="brand" onClick={()=>setView('home')}><Logo s={40}/><span><b>DZ RESEARCH</b><small>أنجز بحثك الجامعي باحترافية</small></span></button>
@@ -125,8 +126,9 @@ export default function App(){
       {view==='mine'&&<Mine researches={researches} setResearches={setResearches} open={r=>{setCurrent(r);setView('editor');}} notify={notify}/>}
       {view==='editor'&&current&&<Editor r={current} save={upsert} notify={notify}/>}
       {view==='library'&&<Library custom={custom} notify={notify}/>}
-      {view==='universities'&&<ListPage title="الجامعات الجزائرية" items={[...UNIVERSITIES,...custom.universities]} icon={I.uni}/>}
+      {view==='universities'&&<Universities custom={custom} notify={notify}/>}
       {view==='specialties'&&<ListPage title="التخصصات الجامعية" items={[...SPECIALTIES,...custom.specialties]} icon={I.spec}/>}
+      {view==='citation'&&<CitationStudio researches={researches} notify={notify}/>}
       {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark}/>}
       {view==='posts'&&<Posts profile={profile} notify={notify}/>}
       {view==='stats'&&<Stats researches={researches}/>}
@@ -134,7 +136,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.0.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v2.1.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -145,6 +147,7 @@ function Home({go,count}){
     ['universities','الجامعات الجزائرية','قائمة الجامعات والمراكز الجامعية',I.uni,'navy'],
     ['specialties','التخصصات الجامعية','اقتصاد، حقوق، هندسة، طب وغيرها',I.spec,'rust'],
     ['tools','أدوات البحث','مذكرة تخرج، عرض تقديمي، استبيان، ترجمة، كشف تشابه وأكثر',I.wand,'gold'],
+    ['citation','التهميش والتوثيق الأكاديمي','APA وHarvard وChicago وMLA وISO وIEEE وVancouver والتقليدي الجزائري، مع إدارة المراجع',I.footnote,'plum'],
     ['posts','منشورات الطلبة','شارك بحثك واطّلع على منشورات زملائك',I.users,'teal'],
     ['stats','إحصائياتي','بحوثك وصفحاتك ومراجعك في نظرة واحدة',I.chart,'navy'],
     ['help','المساعدة','كيف تنجز بحثك خطوة بخطوة',I.help,'slate']];
@@ -169,7 +172,7 @@ function Field({label,children}){return(<label className="field"><span>{label}</
 function NewResearch({custom,profile,onDone,notify}){
   const [step,setStep]=useState(1);
   const [meta,setMeta]=useState({topic:'',university:profile.university||'',faculty:'',department:'',specialty:profile.specialty||'العلوم الاقتصادية',
-    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',supervisor:'',year:'2026 / 2027',citationStyle:'traditional'});
+    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',supervisor:'',year:'2026 / 2027',citationStyle:'traditional',footnoteNumbering:'restart'});
   const [analysis,setAnalysis]=useState(null);
   const [type,setType]=useState('normal'); const [pages,setPages]=useState(10);
   const [refsLoading,setRefsLoading]=useState(false);
@@ -198,8 +201,12 @@ function NewResearch({custom,profile,onDone,notify}){
     <div className="form-grid">
       <Field label="الجامعة"><input list="unis" value={meta.university} onChange={e=>set('university',e.target.value)} placeholder="اختر أو اكتب"/>
         <datalist id="unis">{[...UNIVERSITIES,...custom.universities].map(u=><option key={u} value={u}/>)}</datalist></Field>
-      <Field label="الكلية"><input value={meta.faculty} onChange={e=>set('faculty',e.target.value)}/></Field>
-      <Field label="القسم"><input value={meta.department} onChange={e=>set('department',e.target.value)}/></Field>
+      <Field label="الكلية"><input list="facs" value={meta.faculty} onChange={e=>set('faculty',e.target.value)} placeholder="كليات جامعتك"/>
+        <datalist id="facs">{facultiesOf(meta.university).map(f=><option key={f} value={f}/>)}</datalist></Field>
+      <Field label="القسم"><input list="deps" value={meta.department} onChange={e=>set('department',e.target.value)}/>
+        <datalist id="deps">{departmentsOf(meta.faculty).map(d=><option key={d} value={d}/>)}</datalist></Field>
+      <Field label="اسم الطالب (يظهر على الغلاف)"><input value={meta.student} onChange={e=>set('student',e.target.value)} placeholder="الاسم واللقب"/></Field>
+      <Field label="إشراف الأستاذ"><input value={meta.supervisor} onChange={e=>set('supervisor',e.target.value)}/></Field>
       <Field label="التخصص"><select value={meta.specialty} onChange={e=>set('specialty',e.target.value)}>
         {[...SPECIALTIES,...custom.specialties].map(s=><option key={s}>{s}</option>)}</select></Field>
       <Field label="المستوى الدراسي"><select value={meta.level} onChange={e=>set('level',e.target.value)}>
@@ -209,8 +216,10 @@ function NewResearch({custom,profile,onDone,notify}){
         <option value="ar">العربية</option><option value="fr">الفرنسية</option><option value="en">الإنجليزية</option></select></Field>
       <Field label="قالب الجامعة (التنسيق)"><select value={meta.preset} onChange={e=>set('preset',e.target.value)}>
         {UNIVERSITY_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
-      <Field label="طريقة التوثيق"><select value={meta.citationStyle} onChange={e=>set('citationStyle',e.target.value)}>
+      <Field label="نظام التهميش والتوثيق"><select value={meta.citationStyle} onChange={e=>set('citationStyle',e.target.value)}>
         {CITATION_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></Field>
+      {isFootnoteSystem(meta.citationStyle)&&<Field label="ترقيم الحواشي"><select value={meta.footnoteNumbering} onChange={e=>set('footnoteNumbering',e.target.value)}>
+        <option value="restart">يتجدد كل صفحة (1، 2، 3)</option><option value="continuous">متسلسل عبر البحث</option></select></Field>}
     </div>
     <p className="muted">كل المعلومات اختيارية عدا الموضوع — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف.</p>
     <button className="primary big" onClick={analyze}><Icon d={I.search}/> تحليل موضوع البحث</button></section>);
@@ -337,7 +346,27 @@ function Editor({r:initial,save,notify}){
       <Field label="شعار الجامعة"><input type="file" accept="image/*" onChange={e=>{const f=e.target.files[0];if(!f)return;
         const rd=new FileReader();rd.onload=()=>setMeta('logo',rd.result);rd.readAsDataURL(f);}}/></Field>
     </div>
-    {r.meta.logo&&<img className="cover-logo" src={r.meta.logo} alt="شعار الجامعة"/>}
+    {r.meta.logo?<img className="cover-logo" src={r.meta.logo} alt="شعار الجامعة"/>
+      :r.meta.university&&<div className="uni-emblem" aria-hidden="true">{r.meta.university.replace(/^جامعة\s*/,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(' ')}</div>}
+    <p className="muted">شعار الجامعة: ارفع الشعار الرسمي من جامعتك ليظهر على الغلاف؛ دون رفع يظهر رمز بأحرف الجامعة الأولى (ليس شعارًا رسميًا). اسم الطالب يظهر بارزًا على الغلاف.</p>
+    <div className="form-grid">
+      <Field label="نظام التهميش والتوثيق"><select value={r.meta.citationStyle||'traditional'} onChange={e=>setMeta('citationStyle',e.target.value)}>
+        {CITATION_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></Field>
+      {isFootnoteSystem(r.meta.citationStyle||'traditional')&&<Field label="ترقيم الحواشي"><select value={r.meta.footnoteNumbering||'restart'} onChange={e=>setMeta('footnoteNumbering',e.target.value)}>
+        <option value="restart">يتجدد كل صفحة (1، 2، 3)</option><option value="continuous">متسلسل عبر البحث</option></select></Field>}
+    </div>
+    <div className="actions"><button onClick={()=>{
+      const refs=r.references||[]; if(!refs.length){notify('لا مراجع بعد');return;}
+      const anchors=[]; r.plan.forEach(b=>b.matalib.forEach(m=>{
+        (m.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push('matlab:'+m.id+':'+pi));
+        (m.furou||[]).forEach(f=>(f.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push('far3:'+f.id+':'+pi)));}));
+      const seen=new Set(); let prev=null;
+      const footnotes=anchors.map((anchor,i)=>{const ref=refs[i%refs.length];const key=ref.id||(ref.author+'|'+ref.title);
+        const built=buildCitation(ref,r.meta.citationStyle||'traditional',{index:refs.indexOf(ref)+1,ibid:key===prev,seen:seen.has(key)});
+        seen.add(key);prev=key;
+        return {id:'fn-'+i,anchor,refKey:key,text:isFootnoteSystem(r.meta.citationStyle||'traditional')?built.note:built.inText};});
+      setR(x=>({...x,footnotes}));notify('أُعيد توليد التهميش بالنظام المختار — الخاتمة والمقدمة بلا تهميش');
+    }}><Icon d={I.refresh} s={16}/> إعادة توليد التهميش بالنظام المختار</button></div>
     <Field label="عنوان البحث"><input value={r.analysis.title} onChange={e=>setR(x=>({...x,analysis:{...x.analysis,title:e.target.value}}))}/></Field>
     <SectionTitle level={3} icon={I.book} tone="navy">المقدمة</SectionTitle>
     <textarea rows={10} value={r.intro} onChange={e=>setR(x=>({...x,intro:e.target.value}))}/>
@@ -360,9 +389,9 @@ function Editor({r:initial,save,notify}){
     </div>))}
     <SectionTitle level={3} icon={I.award} tone="gold">الخاتمة</SectionTitle>
     <textarea rows={8} value={r.conclusion} onChange={e=>setR(x=>({...x,conclusion:e.target.value}))}/>
-    <div className="actions"><button onClick={()=>addFootnote('conclusion:0','الخاتمة')}><Icon d={I.footnote} s={16}/> هامش أسفل صفحة الخاتمة</button></div>
+    <p className="muted">الخاتمة في صفحة وحدها وبدون تهميش.</p>
     <SectionTitle level={3} icon={I.footnote} tone="gold">التهميش أسفل كل صفحة ({fnNumbered.length})</SectionTitle>
-    <p className="muted">مثل جامعات الجزائر: المقدمة بدون تهميش، والتهميش في جميع صفحات المطالب واستمرارها — كل هامش مربوط بفقرة، رقمه مرتفع في النص ونصه أسفل الصفحة نفسها، وترقيمه يتجدد كل صفحة (1، 2، 3) في المعاينة وPDF وWord، من مراجع البحث 7–8 الحقيقية.</p>
+    <p className="muted">المقدمة والخاتمة بدون تهميش. أنظمة الحواشي: هامش أسفل كل صفحة مطالب برقم مرتفع وترقيم يتجدد أو يتسلسل حسب اختيارك. أنظمة المؤلف–السنة والأرقام: الإحالة داخل النص وقائمة مراجع مرتبة أبجديًا أو حسب الظهور. مراجع البحث 7–8 حقيقية، عربية حسب التخصص أولًا.</p>
     {fnNumbered.map(f=>(<div key={f.id} className="row"><span>{fnPageInfo[f.id]?`صفحة ${fnPageInfo[f.id].page} · رقم ${fnPageInfo[f.id].n}`:''}</span>
       <input value={f.text} onChange={e=>setR(x=>({...x,footnotes:x.footnotes.map(ff=>(ff.id||'')===f.id?{...ff,text:e.target.value}:ff)}))}/>
       <button aria-label="حذف هامش" onClick={()=>setR(x=>({...x,footnotes:x.footnotes.filter(ff=>(ff.id||'')!==f.id)}))}><Icon d={I.trash} s={15}/></button></div>))}
@@ -405,7 +434,10 @@ function PagesPreview({r}){
   const pages=useMemo(()=>paginateResearch(r),[r]);
   return(<div className="pages-preview">{pages.map((pg,pi)=>(
     <div key={pi} className="a4-page">
-      {pg.cover?(<div className="a4-cover">{pg.cover.map((l,i)=>(<p key={i} className={i===5?'a4-title':''}>{l||'\u00a0'}</p>))}</div>)
+      {pg.cover?(<div className="a4-cover">
+        {pg.logo?<img className="a4-logo" src={pg.logo} alt="شعار الجامعة"/>
+          :pg.university&&<div className="uni-emblem big">{pg.university.replace(/^جامعة\s*/,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(' ')}</div>}
+        {pg.cover.map((l,i)=>(<p key={i} className={i===5?'a4-title':l.startsWith('إعداد الطالب')?'a4-student':''}>{l||'\u00a0'}</p>))}</div>)
       :(<>
         <div className="a4-body">{pg.lines.map((l,i)=>(
           <div key={i} className={'a4-line'+(l.bold?' bold':'')} style={{fontSize:(l.size/32*14)+'pt'}}>
@@ -461,11 +493,11 @@ function Help(){return(<section className="panel"><SectionTitle icon={I.help} to
   </ol>
   <SectionTitle level={3} icon={I.footnote} tone="gold">نظام التهميش والتوثيق الأكاديمي</SectionTitle>
   <ul className="help">
-    <li>حواشٍ سفلية (Footnotes) بالطريقة التقليدية المعتمدة في البحوث الجامعية الجزائرية: رقم تسلسلي مرتفع بجانب كل معلومة مقتبسة أو مستندة إلى مصدر، وبيانات المرجع أسفل الصفحة نفسها بعد خط فاصل، لا في نهاية البحث فقط.</li>
+    <li>أنظمة متاحة: التقليدي الجزائري، APA 6/7، Harvard، Chicago بنوعيه، MLA 8/9، ISO 690 بنوعيه، IEEE، Vancouver — اخترها من بحث جديد أو المحرر، أو ابنِ تهميشك من صفحة «التهميش والتوثيق». حواشٍ سفلية (Footnotes) بالطريقة التقليدية المعتمدة في البحوث الجامعية الجزائرية: رقم تسلسلي مرتفع بجانب كل معلومة مقتبسة أو مستندة إلى مصدر، وبيانات المرجع أسفل الصفحة نفسها بعد خط فاصل، لا في نهاية البحث فقط.</li>
     <li>الكتاب: المؤلف، عنوان الكتاب، دار النشر، مكان النشر، سنة النشر، رقم الصفحة. المقال العلمي: الباحث، عنوان المقال، اسم المجلة، المجلد، العدد، السنة، الصفحة. الموقع الإلكتروني: الكاتب إن وجد، عنوان المقال، اسم الموقع، الرابط، تاريخ الاطلاع.</li>
     <li>عند تكرار المرجع: «المرجع نفسه» عند التكرار المباشر و«المرجع السابق» عند العودة إليه. الترقيم تلقائي ويتجدد كل صفحة (1، 2، 3)، وكل هامش يظهر أسفل صفحة الاستشهاد — في المعاينة وPDF وWord فعليًا، لا مجرد أرقام إحالة.</li>
     <li>ممنوع اختلاق المراجع أو أرقام الصفحات أو الروابط: مصادر حقيقية قابلة للتحقق فقط، ورقم الصفحة يُذكر فقط إن تحقق من المصدر وإلا حُذف وعُلّم المرجع «يحتاج مراجعة».</li>
-    <li>مراجع البحث 7–8 مراجع حقيقية فقط، وقائمة مراجع نهائية مرتبة أبجديًا في آخر البحث، دون الاكتفاء بها عن الحواشي السفلية.</li>
+    <li>مراجع البحث 7–8 مراجع حقيقية فقط، كتب عربية حسب التخصص أولًا (جزائرية ثم عربية، والأجنبي مترجم)، وقائمة مراجع نهائية مرتبة أبجديًا أو حسب الظهور حسب النظام. الخاتمة بدون تهميش.</li>
   </ul>
   <div className="notice"><Icon d={I.shieldCheck} s={19}/><span>الجودة الأكاديمية: لا مراجع مخترعة، لا أرقام صفحات مخترعة، لا حشو بالتكرار. راجع بحثك دائمًا مع أستاذك قبل التسليم، واعتبر المحتوى المولّد مسودة للانطلاق لا بديلًا عن عملك العلمي.</span></div>
 </section>);}
@@ -499,6 +531,148 @@ function Admin({custom,setCustom,researches,notify}){
     <div className="row"><input value={spec} onChange={e=>setSpec(e.target.value)} placeholder="اسم التخصص"/>
       <button className="primary" onClick={()=>{if(spec.trim()){setCustom(c=>({...c,specialties:[...c.specialties,spec.trim()]}));setSpec('');notify('أُضيف');}}}><Icon d={I.plus} s={16}/> إضافة</button></div>
     <p className="muted">إدارة محلية على هذا الجهاز: الجامعات، التخصصات، ومراقبة جودة المراجع عبر شارات التحقق في كل بحث.</p>
+  </section>);
+}
+
+function CitationStudio({researches,notify}){
+  const [ctx,setCtx]=useState({country:'الجزائر',university:'',faculty:'',department:'',specialty:'التسويق',system:'traditional'});
+  const [ref,setRef]=useState({sourceType:'book',author:'',title:'',year:'',publisher:'',place:'',journal:'',volume:'',issue:'',pages:'',edition:'',translator:'',university:'',faculty:'',specialty:'',event:'',institution:'',lawNumber:'',date:'',officialJournal:'',site:'',url:'',accessed:''});
+  const [page,setPage]=useState('');
+  const [manual,setManual]=useState('');
+  const [library,setLibrary]=useState(()=>load('dzr_ref_library',[]));
+  const [libQ,setLibQ]=useState(''); const [libType,setLibType]=useState('الكل');
+  const [order,setOrder]=useState('alpha');
+  useEffect(()=>save('dzr_ref_library',library),[library]);
+  const setC=(k,v)=>setCtx(c=>({...c,[k]:v})); const setR=(k,v)=>setRef(r=>({...r,[k]:v}));
+  const built=buildCitation(ref,ctx.system,{page,index:1});
+  const copy=async t=>{try{await navigator.clipboard.writeText(t);notify('نُسخ');}catch(e){notify('تعذر النسخ');}};
+  const dups=findDuplicates(library);
+  const shown=orderBibliography(library.filter(r=>(libType==='الكل'||r.sourceType===libType)&&
+    ((r.author||'')+(r.title||'')).includes(libQ)),order==='alpha'?'traditional':'ieee',library.map(r=>r.id));
+  const audit=researches[0]?auditCitations(researches[0]):null;
+  const fields=[['author','المؤلف / الباحث'],['title','عنوان الكتاب أو المقال أو المصدر'],['year','سنة النشر'],
+    ['publisher','دار النشر'],['place','مكان النشر'],['edition','الطبعة'],['translator','المترجم (للكتاب المترجم)'],
+    ['journal','اسم المجلة'],['volume','المجلد'],['issue','العدد'],['pages','الصفحات (فقط إن تحققت منها)'],
+    ['university','الجامعة (للرسائل والمحاضرات)'],['faculty','الكلية'],['specialty','التخصص'],
+    ['event','الملتقى العلمي'],['institution','المؤسسة'],['lawNumber','رقم القانون/المرسوم/القرار'],
+    ['date','تاريخ القانون/المقابلة/الوثيقة'],['officialJournal','الجريدة الرسمية'],
+    ['site','اسم الموقع'],['url','الرابط'],['accessed','تاريخ الاطلاع']];
+  return(<section className="panel"><SectionTitle icon={I.footnote} tone="plum">التهميش والتوثيق الأكاديمي — جامعات الجزائر</SectionTitle>
+    <p className="muted">اختر نظام التوثيق حسب جامعتك وكليتك وتخصصك وتعليمات أستاذك. لا يُنسب أي نظام إلى جامعة دون دليل رسمي منها؛ الأولوية عند التعارض لدليل الجامعة والقسم وتعليمات الأستاذ. لا تُخترع أسماء أو كتب أو صفحات أبدًا.</p>
+    <div className="form-grid">
+      <Field label="الدولة"><input value={ctx.country} onChange={e=>setC('country',e.target.value)}/></Field>
+      <Field label="الجامعة"><input list="unis3" value={ctx.university} onChange={e=>setC('university',e.target.value)}/>
+        <datalist id="unis3">{UNIVERSITIES.map(u=><option key={u} value={u}/>)}</datalist></Field>
+      <Field label="الكلية"><input list="facs3" value={ctx.faculty} onChange={e=>setC('faculty',e.target.value)}/>
+        <datalist id="facs3">{facultiesOf(ctx.university).map(f=><option key={f} value={f}/>)}</datalist></Field>
+      <Field label="القسم"><input list="deps3" value={ctx.department} onChange={e=>setC('department',e.target.value)}/>
+        <datalist id="deps3">{departmentsOf(ctx.faculty).map(d=><option key={d} value={d}/>)}</datalist></Field>
+      <Field label="التخصص"><select value={ctx.specialty} onChange={e=>setC('specialty',e.target.value)}>
+        {SPECIALTIES.map(s=><option key={s}>{s}</option>)}</select></Field>
+      <Field label="نظام التوثيق"><select value={ctx.system} onChange={e=>setC('system',e.target.value)}>
+        {CITATION_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></Field>
+      <Field label="نوع المصدر"><select value={ref.sourceType} onChange={e=>setR('sourceType',e.target.value)}>
+        {SOURCE_TYPES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></Field>
+      <Field label="رقم صفحة الاقتباس"><input value={page} onChange={e=>setPage(e.target.value)} placeholder="فقط إن تحققت منه"/></Field>
+    </div>
+    <SectionTitle level={3} icon={I.edit} tone="navy">بيانات المرجع</SectionTitle>
+    <div className="form-grid">{fields.map(([k,l])=>(
+      <Field key={k} label={l}><input value={ref[k]} onChange={e=>setR(k,e.target.value)}/></Field>))}</div>
+    {built.missing.length>0&&<div className="notice"><Icon d={I.alert} s={18}/><span>معلومات ناقصة: {built.missing.join('، ')} — حُذفت من الصيغة ولم تُخترع.</span></div>}
+    <div className="grid">
+      <div className="card static"><IconTile d={I.quote} tone="teal"/><b>الإحالة داخل النص</b>
+        <small dir="auto">{built.inText||'رقم مرتفع في النص يقابله الهامش أسفل الصفحة'}</small>
+        {built.inText&&<button onClick={()=>copy(built.inText)}><Icon d={I.clipboard} s={15}/> نسخ</button>}</div>
+      <div className="card static"><IconTile d={I.footnote} tone="gold"/><b>الحاشية السفلية</b>
+        <small dir="auto">{built.note||'هذا النظام لا يستعمل حواشي سفلية'}</small>
+        {built.note&&<button onClick={()=>copy(built.note)}><Icon d={I.clipboard} s={15}/> نسخ التهميش</button>}</div>
+      <div className="card static"><IconTile d={I.book} tone="plum"/><b>المرجع النهائي</b>
+        <small dir="auto">{built.bibliography}</small>
+        <button onClick={()=>copy(built.bibliography)}><Icon d={I.clipboard} s={15}/> نسخ المرجع</button></div>
+    </div>
+    <Field label="تعديل التهميش يدويًا"><textarea rows={2} value={manual} onChange={e=>setManual(e.target.value)}
+      placeholder={built.note||built.bibliography}/></Field>
+    <div className="actions">
+      <button className="primary" onClick={()=>{
+        if(!ref.title.trim()){notify('اكتب عنوان المصدر أولًا');return;}
+        if(dups.length&&library.some(r=>(r.title||'').toLowerCase()===ref.title.trim().toLowerCase())){
+          notify('تنبيه: مرجع بنفس العنوان موجود في مكتبتك (مكرر محتمل)');}
+        setLibrary([{...ref,id:'lib'+Date.now(),manualNote:manual,system:ctx.system,
+          universityCtx:ctx.university,specialtyCtx:ctx.specialty},...library]);
+        notify('حُفظ في مكتبة مراجعك');}}><Icon d={I.save} s={16}/> حفظ في مكتبة مراجعي</button>
+      <button onClick={()=>{const ar=(ARABIC_BOOKS[ctx.specialty]||[])[0];
+        if(ar){setRef({...ref,...ar,sourceType:'book'});notify('مثال: كتاب عربي حسب تخصصك — عدّله أو احفظه');}}}>
+        <Icon d={I.book} s={16}/> مثال كتاب عربي حسب التخصص</button>
+    </div>
+    <SectionTitle level={3} icon={I.lib} tone="plum">مكتبة مراجعي ({library.length})</SectionTitle>
+    <div className="row"><input value={libQ} onChange={e=>setLibQ(e.target.value)} placeholder="ابحث في مراجعك..."/>
+      <select value={libType} onChange={e=>setLibType(e.target.value)} style={{width:'auto'}}>
+        <option>الكل</option>{SOURCE_TYPES.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select>
+      <select value={order} onChange={e=>setOrder(e.target.value)} style={{width:'auto'}}>
+        <option value="alpha">ترتيب أبجدي</option><option value="appearance">حسب الإضافة/الظهور</option></select>
+      <button onClick={()=>{const text=shown.map((r,i)=>`${i+1}. ${buildCitation(r,ctx.system).bibliography}`).join('\n');
+        const blob=new Blob([text],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download='قائمة-المراجع.txt';a.click();}}>
+        <Icon d={I.down} s={15}/> تصدير قائمة المراجع</button></div>
+    {dups.length>0&&<div className="notice"><Icon d={I.alert} s={18}/><span>مراجع مكررة مكتشفة: {dups.length} — راجعها واحذف التكرار.</span></div>}
+    <ul className="refs">{shown.map(r=>(<li key={r.id}>
+      <span className="badge badge-origin">{SOURCE_TYPES.find(t=>t.id===r.sourceType)?.label||r.sourceType}</span>
+      <span className={'badge '+(verificationDegree(r).passed>=3?'ok':'warn')}>{verificationDegree(r).label}</span>
+      <span dir="auto">{buildCitation(r,ctx.system).bibliography}</span>
+      <button onClick={()=>setRef({...ref,...r})}><Icon d={I.edit} s={14}/> تعديل/إعادة استعمال</button>
+      <button aria-label="حذف المرجع" onClick={()=>setLibrary(library.filter(x=>x.id!==r.id))}><Icon d={I.trash} s={15}/></button>
+    </li>))}</ul>
+    {!library.length&&<p className="muted">مكتبتك فارغة — أنشئ تهميشًا واحفظه، وأعد استعماله في أكثر من موضع.</p>}
+    <SectionTitle level={3} icon={I.shieldCheck} tone="teal">التحقق الذكي من آخر بحث</SectionTitle>
+    {audit?(audit.ok?<p className="muted">لا مشاكل: {audit.refsCount} مراجع و{audit.citationsCount} إحالة متطابقة، بلا مكرر ولا اقتباس بلا مصدر.</p>
+      :<ul className="help">{audit.issues.slice(0,15).map((i,idx)=>(<li key={idx}>{i.text}</li>))}</ul>)
+      :<p className="muted">أنشئ بحثًا أولًا ليُدقَّق تنسيقه وإحالاته ومراجعه وروابطه هنا.</p>}
+    <SectionTitle level={3} icon={I.book} tone="rust">كتب عربية حسب تخصصك: {ctx.specialty}</SectionTitle>
+    <div className="grid">{(ARABIC_BOOKS[ctx.specialty]||[]).map((b,i)=>(
+      <button key={i} className="card" onClick={()=>setRef({...ref,...b,sourceType:'book'})}>
+        <IconTile d={I.book} tone={b.origin==='dz'?'teal':'rust'}/><b>{b.title}</b>
+        <small>{b.author} · {b.publisher}، {b.place}، {b.year} {b.origin==='dz'?'· جزائري':'· عربي'}</small></button>))}
+      {!(ARABIC_BOOKS[ctx.specialty]||[]).length&&<p className="muted">لا بنك كتب عربية لهذا التخصص بعد — المراجع الحقيقية تُجلب من Crossref/OpenAlex وASJP.</p>}</div>
+  </section>);
+}
+function Universities({custom,notify}){
+  const [q,setQ]=useState('');const [open,setOpen]=useState('');
+  const [guides,setGuides]=useState(()=>load('dzr_uni_guides',{}));
+  useEffect(()=>save('dzr_uni_guides',guides),[guides]);
+  const all=[...UNIVERSITIES,...custom.universities];
+  const filtered=all.filter(u=>u.includes(q));
+  const uploadGuide=async(uni,file)=>{
+    if(!file)return;
+    try{const {text}=await extractPdfText(file);
+      const rules=extractGuideRules(text);
+      setGuides(g=>({...g,[uni]:{file:file.name,rules,approved:false,at:new Date().toISOString()}}));
+      notify('استُخرجت قواعد مقترحة من الدليل — راجعها واعتمدها يدويًا');
+    }catch(e){notify('تعذر قراءة PDF الدليل — قد يكون ممسوحًا بلا نص');}
+  };
+  return(<section className="panel"><SectionTitle icon={I.uni} tone="navy">الجامعات الجزائرية وكلياتها ({filtered.length})</SectionTitle>
+    <p className="muted">كل جامعة بكلياتها. لا يُنسب نظام توثيق إلى أي جامعة دون دليل رسمي منها: ارفع دليل جامعتك PDF، تُستخرج قواعده المقترحة، وتراجعها وتعتمدها بنفسك قبل تطبيقها.</p>
+    <div className="row"><input value={q} onChange={e=>setQ(e.target.value)} placeholder="ابحث عن جامعة: المسيلة، الجزائر 3، سطيف..."/></div>
+    <div className="grid">{filtered.map((u,idx)=>{
+      const g=guides[u];
+      return(<div key={u} className="card static">
+        <div className="uni-emblem">{u.replace(/^جامعة\s*/,'').replace(/^المركز الجامعي\s*/,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(' ')}</div>
+        <b>{u}</b>
+        <small>{facultiesOf(u).length} كلية{g?(g.approved?' · دليل توثيق معتمد منك':' · دليل مرفوع بانتظار مراجعتك'):' · لا دليل توثيق رسمي مرفوع'}</small>
+        <div className="actions">
+          <button onClick={()=>setOpen(open===u?'':u)}><Icon d={I.uni} s={15}/>{open===u?'إخفاء الكليات':'كليات الجامعة'}</button>
+          <label className="btn"><Icon d={I.upload} s={15}/> رفع دليل التوثيق PDF
+            <input type="file" accept="application/pdf" hidden onChange={e=>uploadGuide(u,e.target.files[0])}/></label>
+        </div>
+        {open===u&&<ul className="help">{facultiesOf(u).map(f=>(<li key={f}><b>{f}</b>
+          {departmentsOf(f).length>0&&<div className="muted">{departmentsOf(f).join(' · ')}</div>}</li>))}</ul>}
+        {g&&<div>
+          <small>الدليل: {g.file}</small>
+          {g.rules.length?<ul className="help">{g.rules.map((r,i)=>(<li key={i}>{r.label}{r.evidence?' ('+r.evidence+')':''}</li>))}</ul>
+            :<p className="muted">لم تُرصد قواعد توثيق صريحة في نص الدليل.</p>}
+          {!g.approved&&<button className="primary" onClick={()=>{setGuides(x=>({...x,[u]:{...g,approved:true}}));
+            notify('اعتمدت دليل '+u+' بعد مراجعتك');}}><Icon d={I.check} s={15}/> راجعت القواعد وأعتمدها</button>}
+        </div>}
+      </div>);})}</div>
   </section>);
 }
 

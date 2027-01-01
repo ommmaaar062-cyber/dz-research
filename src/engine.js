@@ -1,5 +1,7 @@
 // DZ RESEARCH — محرك تحليل الموضوع وتوليد البحث (محلي ذكي) + مراجع حقيقية Crossref/OpenAlex
 import { curatedRefs, curatedPool } from './data.js';
+import {formatBibliography,formatNote,formatInText,isFootnoteSystem,normalizeSystem} from './citation.js';
+export {formatInText,isFootnoteSystem,normalizeSystem} from './citation.js';
 
 const clean = s => (s||'').trim().replace(/\s+/g,' ');
 const STOP = new Set(['في','من','إلى','على','عن','دور','أثر','تأثير','دراسة','تحليل','و','مع','بين','عند','لدى','نحو','the','of','in','and','de','la','le','des','du','et','en','à','au','aux']);
@@ -321,7 +323,7 @@ export function generateResearch(meta, analysis, plan, pages){
   // تهميش أسفل كل صفحة: هوامش من المراجع الحقيقية مرساة في فقرات النص
   // (رقم مرتفع في النص يقابله الهامش أسفل صفحته) وتوزع على المطالب
   // مراجع البحث 7–8 حقيقية، والتهميش في جميع صفحات المطالب:
-  // هامش مرسًى في كل فقرة من فقرات المطالب والفروع (والخاتمة)،
+  // هامش مرسًى في كل فقرة من فقرات المطالب والفروع فقط (الخاتمة بدون تهميش)،
   // فيظهر أسفل كل صفحة محتوى برقم مرتفع في النص، وترقيمه يتجدد كل صفحة.
   // المقدمة وخطة البحث والغلاف بلا تهميش (قواعد عمر السابقة).
   const refs=selectReferences(analysis.references||[], meta.specialty, meta.topic);
@@ -332,13 +334,15 @@ export function generateResearch(meta, analysis, plan, pages){
       (m.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push(`matlab:${m.id}:${pi}`));
       (m.furou||[]).forEach(f=>(f.content||'').split('\n\n').filter(Boolean).forEach((_,pi)=>anchors.push(`far3:${f.id}:${pi}`)));
     }));
-    anchors.push('conclusion:0');
+    // الخاتمة بدون تهميش (قاعدة عمر v2.1) — لا مرساة هامش فيها
     const seen=new Set(); let prevKey=null;
     anchors.forEach((anchor,i)=>{
       const ref=refs[i%refs.length];
       const key=ref.id||(ref.author+'|'+ref.title);
       footnotes.push({id:'fn-'+i,anchor,refKey:key,
-        text:formatFootnote(ref,meta.citationStyle||'traditional',key===prevKey,seen.has(key))});
+        text:isFootnoteSystem(meta.citationStyle||'traditional')
+          ?formatFootnote(ref,meta.citationStyle||'traditional',key===prevKey,seen.has(key))
+          :formatInText(ref,meta.citationStyle, '', refs.indexOf(ref)+1)});
       seen.add(key); prevKey=key;
     });
   }
@@ -540,56 +544,17 @@ export function todayAr(){const d=new Date();return `${String(d.getDate()).padSt
 export function isWebsiteRef(ref){return ref.type==='موقع إلكتروني'||ref.type==='website'||(!!ref.url&&!ref.journal&&!ref.publisher&&!ref.doi);}
 export function sortRefsAlphabetical(refs){return [...(refs||[])].sort((x,y)=>(x.author||x.title||'').localeCompare(y.author||y.title||'','ar'));}
 export function formatRef(ref, style='traditional'){
-  const a=ref.author||'', y=ref.year||'', j=ref.journal||ref.publisher||'';
-  // الأجنبي مترجم: العنوان بالعربية أولًا والأصل بين قوسين (قاعدة عمر)
-  const titleAr=ref.titleAr||translateTitle(ref.title);
-  const t=(style==='traditional'&&titleAr)?`${titleAr} (${ref.title})`:(ref.title||'');
-  switch(style){
-    case 'apa': return `${a} (${y}). ${t}. ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, ${ref.pages}`:''}.${ref.doi?` https://doi.org/${ref.doi}`:ref.url?` ${ref.url}`:''}`;
-    case 'chicago': return `${a}. "${t}." ${j}${ref.volume?` ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''} (${y})${ref.pages?`: ${ref.pages}`:''}.`;
-    case 'harvard': return `${a} (${y}) '${t}', ${j}${ref.volume?`, ${ref.volume}`:''}${ref.issue?`(${ref.issue})`:''}${ref.pages?`, pp. ${ref.pages}`:''}.`;
-    case 'mla': return `${a}. "${t}." ${j}${ref.volume?`, vol. ${ref.volume}`:''}${ref.issue?`, no. ${ref.issue}`:''}, ${y}${ref.pages?`, pp. ${ref.pages}`:''}.`;
-    default: {
-      // نظام التهميش التقليدي مثل جامعات الجزائر (شرط عمر):
-      // كتاب: المؤلف، العنوان، دار النشر، مكان النشر، السنة، ص. X
-      // مقال: الباحث، عنوان المقال، اسم المجلة، المجلد، العدد، السنة، ص. X
-      // موقع: الكاتب إن وجد، عنوان المقال، اسم الموقع، الرابط، تاريخ الاطلاع
-      // ص. فقط إذا تحققت من المصدر — لا تُخترع أبدًا، وما نقص يُعلَّم «يحتاج مراجعة» في الواجهة
-      if(isWebsiteRef(ref)){
-        const parts=[];
-        if(a&&a!=='غير مذكور')parts.push(a);
-        parts.push(t);
-        if(ref.site)parts.push(ref.site);
-        if(ref.url)parts.push(ref.url);
-        parts.push(`تاريخ الاطلاع: ${ref.accessed||todayAr()}`);
-        return parts.filter(Boolean).join('، ')+'.';
-      }
-      if(ref.type==='مقال'||ref.journal){
-        const parts=[a,t];
-        if(ref.journal)parts.push(ref.journal);
-        if(ref.volume)parts.push(`المجلد ${ref.volume}`);
-        if(ref.issue)parts.push(`العدد ${ref.issue}`);
-        if(y)parts.push(String(y));
-        if(ref.pages)parts.push(`ص. ${ref.pages}`);
-        return parts.filter(Boolean).join('، ')+'.';
-      }
-      const parts=[a,t];
-      if(ref.publisher)parts.push(ref.publisher);
-      if(ref.place)parts.push(ref.place);
-      if(y)parts.push(String(y));
-      if(ref.pages)parts.push(`ص. ${ref.pages}`);
-      return parts.filter(Boolean).join('، ')+'.';
-    }
-  }
+  const sys=normalizeSystem(style);
+  const enriched={...ref,titleAr:ref.titleAr||translateTitle(ref.title)};
+  return formatBibliography(enriched,sys);
 }
-// هامش واحد بالطريقة الجزائرية: تكرار مباشر = «المرجع نفسه»،
-// عودة لمرجع سبق ذكره = «المؤلف، مرجع سابق» (مع ص. فقط إن تحققت)
+// هامش سفلي: التقليدي «المرجع نفسه/المرجع السابق»، Chicago Ibid./عنوان مختصر،
+// وبقية الأنظمة لا تستعمل اختصارات الحواشي (لا خلط بين الأنظمة)
 export function formatFootnote(ref, style='traditional', isIbid=false, seenBefore=false){
-  if(style!=='traditional') return formatRef(ref,style);
-  const pg=ref.pages?`، ص. ${ref.pages}`:'';
-  if(isIbid) return `المرجع نفسه${pg}.`;
-  if(seenBefore) return `${ref.author||''}، المرجع السابق${pg}.`;
-  return formatRef(ref,style);
+  const sys=normalizeSystem(style);
+  const enriched={...ref,titleAr:ref.titleAr||translateTitle(ref.title)};
+  if(isFootnoteSystem(sys))return formatNote(enriched,sys,{ibid:isIbid,seen:seenBefore});
+  return formatInText(enriched,sys,'',1);
 }
 export function rephraseLocal(text){
   const swaps=[['يُعدّ','يُعتبر'],['من خلال','عبر'],['لذلك','وعليه'],['كما أن','إضافة إلى أن'],['يهدف','يرمي'],['تتجلى','تظهر'],['أبرزها','من أهمها'],['غير أن','إلا أن']];

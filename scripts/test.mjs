@@ -1,5 +1,6 @@
 import {analyzeTopic,generateResearch,proposePlan,formatRef,formatFootnote,sortRefsAlphabetical,parseTopic,filterRelevantRefs,buildIntro,selectReferences,classifyOrigin,translateTitle,verifyReference} from '../src/engine.js';
-import {curatedRefs} from '../src/data.js';
+import {curatedRefs,UNIVERSITIES,FACULTIES,facultiesOf,ARABIC_BOOKS} from '../src/data.js';
+import * as C from '../src/citation.js';
 import {researchBlocks,paginateResearch,numberedFootnotes,buildDocx} from '../src/export.js';
 let fail=0; const ok=(c,m)=>{console.log((c?'OK ':'FAIL ')+m); if(!c)fail++;};
 const meta={topic:'دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر',specialty:'التسويق',level:'السنة الثالثة ليسانس',language:'ar',university:'جامعة الجزائر 3',citationStyle:'traditional'};
@@ -127,7 +128,7 @@ ok(fnPages>=3,'footnotes spread across pages: '+fnPages+' pages with footnotes /
 const matlabPages=pages.filter(pg=>pg.lines.some(l=>l.section==='matlab'));
 ok(matlabPages.length>0&&matlabPages.every(pg=>(pg.footnotes||[]).length>=1),'EVERY matlab page has footnote at bottom: '+matlabPages.length+' matlab pages');
 ok(pages.filter(pg=>['cover','intro','plan','references'].includes(pg.section)).every(pg=>!(pg.footnotes||[]).length),'cover/intro/plan/references pages have no footnotes');
-ok(pages.filter(pg=>pg.lines.some(l=>l.section==='conclusion')).every(pg=>(pg.footnotes||[]).length>=1),'conclusion page footnoted');
+ok(pages.filter(pg=>pg.lines.some(l=>l.section==='conclusion')).every(pg=>!(pg.footnotes||[]).length),'conclusion WITHOUT footnotes (Omar v2.1)');
 // بحث قديم بهامش واحد لكل مطلب: صفحات الاستمرار تُستكمل عند التقسيم
 const rLegacy={...r,footnotes:r.plan.flatMap(b=>b.matalib).map((m,i)=>({id:'leg'+i,anchor:'matlab:'+m.id+':0',text:'هامش قديم '+(i+1)}))};
 const legacyPages=paginateResearch(rLegacy);
@@ -233,4 +234,46 @@ ok(pages.filter(pg=>['cover','intro','plan','references','toc'].includes(pg.sect
 const st=F.statsOf([r,r30]);
 ok(st.count===2&&st.pages===40&&st.references>=14,'20 statistics');
 ok(typeof F.cloudPosts==='function'&&typeof F.cloudSaveResearch==='function','10/18 cloud posts+save wired (dzr tables)');
+
+// ---- v2.1.0 محرك التهميش والتوثيق ----
+const kotler={author:'Philip Kotler & Kevin Lane Keller',title:'Marketing Management',year:2016,publisher:'Pearson',place:'Boston',edition:'15',type:'كتاب'};
+ok(C.CITATION_SYSTEMS.length===12,'12 citation systems: '+C.CITATION_SYSTEMS.map(x=>x.id).join(','));
+ok(C.formatInText(kotler,'apa7','25')==='(Kotler & Keller, 2016, p. 25)','APA7 in-text example');
+ok(C.formatInText(kotler,'apa6','25')==='(Kotler & Keller, 2016, p. 25)','APA6 in-text');
+ok(C.formatBibliography(kotler,'apa7').startsWith('Kotler, P., & Keller, K. L. (2016). Marketing Management.'),'APA7 bibliography: '+C.formatBibliography(kotler,'apa7'));
+ok(C.formatInText({author:'Philip Kotler',year:2016},'harvard','25')==='(Kotler, 2016, p. 25)','Harvard in-text example');
+ok(C.formatNote(kotler,'chicago-notes',{page:'25'}).includes('(Boston: Pearson, 2016), 25'),'Chicago notes footnote');
+ok(C.formatNote(kotler,'chicago-notes',{ibid:true,page:'26'})==='Ibid., 26','Chicago Ibid.');
+ok(C.formatInText(kotler,'chicago-ad','25')==='(Kotler and Keller 2016, 25)','Chicago author-date');
+ok(C.formatInText(kotler,'mla9','25')==='(Kotler and Keller 25)','MLA9 in-text');
+ok(C.formatBibliography(kotler,'mla8').includes('15 ed.'),'MLA8 edition');
+ok(C.formatInText(kotler,'iso690-ad')==='(KOTLER; KELLER, 2016)','ISO690 author-date');
+ok(C.formatInText(kotler,'iso690-num','',3)==='[3]'&&C.formatInText(kotler,'ieee','',3)==='[3]'&&C.formatInText(kotler,'vancouver','',3)==='(3)','numeric systems ISO/IEEE/Vancouver');
+ok(C.formatBibliography({author:'A B',title:'T',journal:'J',volume:'2',issue:'1',pages:'1-9',year:2024,type:'مقال'},'ieee').includes('vol. 2'),'IEEE article');
+ok(C.formatBibliography({author:'A B',title:'T',journal:'J',volume:'2',issue:'1',pages:'1-9',year:2024,type:'مقال'},'vancouver').includes('2024;2(1):1-9'),'Vancouver article');
+ok(C.SOURCE_TYPES.length===18,'18 source types');
+const law=C.formatBibliography({sourceType:'law',lawNumber:'24-01',date:'01/01/2024',title:'قانون المالية',officialJournal:'',issue:'5',pages:'3'},'traditional');
+ok(law.includes('رقم 24-01')&&law.includes('العدد 5'),'traditional law citation: '+law);
+ok(C.formatBibliography({sourceType:'master',author:'طالب',title:'مذكرة',university:'جامعة المسيلة',faculty:'كلية العلوم الاقتصادية والتجارية وعلوم التسيير',specialty:'التسويق',year:2026},'traditional').includes('مذكرة ماستر'),'master memo citation');
+ok(C.missingFields({sourceType:'book',title:'بلا مؤلف'}).includes('المؤلف'),'missing fields detected, not invented');
+ok(C.findDuplicates([{author:'أ',title:'ب'},{author:'أ',title:'ب'}]).length===1,'duplicate detection');
+const audit=C.auditCitations(r);
+ok(audit.refsCount===r.references.length,'audit runs on research: '+audit.issues.length+' issues');
+ok(C.extractGuideRules('يعتمد APA 7 والحواشي أسفل الصفحة ويتجدد كل صفحة').length>=2,'guide rules extraction for review');
+ok(UNIVERSITIES.length>=60&&UNIVERSITIES.some(u=>u.includes('المسيلة'))&&UNIVERSITIES.some(u=>u.includes('بومرداس')),'universities incl Msila/Boumerdes: '+UNIVERSITIES.length);
+ok(FACULTIES.length>=14&&facultiesOf('جامعة الجزائر 3 — إبراهيم سلطان شيبوط').some(f=>f.includes('اقتصادية')),'faculties of Alger 3');
+ok(Object.keys(ARABIC_BOOKS).length>=15,'Arabic book banks by specialty: '+Object.keys(ARABIC_BOOKS).length);
+ok(curatedRefs('التسويق',meta.topic)[0].language==='ar','Arabic specialty books first');
+ok(r.footnotes.every(f=>!f.anchor.startsWith('conclusion:')),'generated: conclusion no footnote anchors');
+const rApa=generateResearch({...meta,citationStyle:'apa7'},a,a.plan,10);
+const apaPages=paginateResearch(rApa);
+ok(apaPages.every(pg=>!(pg.footnotes||[]).length),'APA: no bottom footnotes');
+ok(apaPages.some(pg=>pg.lines.some(l=>/\(\S+.*\d{4}/.test(l.text))),'APA in-text citations embedded in pages');
+const rCont=generateResearch({...meta,footnoteNumbering:'continuous'},a,a.plan,10);
+const contNums=paginateResearch(rCont).flatMap(pg=>(pg.footnotes||[]).map(f=>f.pageN));
+ok(contNums.length>3&&contNums[contNums.length-1]>3&&contNums.every((n,i)=>i===0||n>contNums[i-1]),'continuous footnote numbering option');
+const docxCont=await buildDocx(rCont);
+const zipC=await JSZip.loadAsync(await docxCont.arrayBuffer());
+ok((await zipC.file('word/document.xml').async('string')).includes('numRestart w:val="continuous"'),'DOCX continuous restart option');
+
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);

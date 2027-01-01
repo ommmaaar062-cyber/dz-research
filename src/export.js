@@ -8,6 +8,13 @@
 // - مراجع البحث 7–8 مراجع حقيقية، قائمتها النهائية مرتبة أبجديًا.
 //   رقم مرتفع في النص يقابله نفس الرقم أسفل الصفحة نفسها.
 import { formatRef, formatFootnote, sortRefsAlphabetical, selectReferences } from './engine.js';
+import {orderBibliography,isFootnoteSystem,normalizeSystem} from './citation.js';
+export function bibliographyRefs(r){
+  const refs=selectReferences(r.references, r.meta.specialty, r.meta.topic);
+  const appearance=(r.footnotes||[]).map(f=>f.refKey).filter(Boolean);
+  const ids=refs.map(x=>x.id||(x.author+'|'+x.title));
+  return orderBibliography(refs.map((x,i)=>({...x,id:ids[i]})),r.meta.citationStyle||'traditional',appearance);
+}
 
 export function ord(n){return ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن'][n-1]||String(n);}
 
@@ -15,12 +22,13 @@ export function ord(n){return ['الأول','الثاني','الثالث','ال�
 // pageBreakBefore: بداية صفحة جديدة (مقدمة، خطة، كل مطلب، خاتمة، مراجع)
 export function researchBlocks(r){
   const blocks=[];
-  blocks.push({kind:'cover',section:'cover',lines:[
+  blocks.push({kind:'cover',section:'cover',logo:r.meta.logo||'',student:r.meta.student||'',university:r.meta.university||'',lines:[
     'الجمهورية الجزائرية الديمقراطية الشعبية','وزارة التعليم العالي والبحث العلمي',
     r.meta.university||'', r.meta.faculty||'', r.meta.department||'',
     '', r.analysis.title, '', r.meta.module?`مقياس: ${r.meta.module}`:'',
     r.meta.student?`إعداد الطالب: ${r.meta.student}`:'إعداد الطالب: ....................',
     r.meta.supervisor?`إشراف الأستاذ: ${r.meta.supervisor}`:'إشراف الأستاذ: ....................',
+    r.meta.specialty?`التخصص: ${r.meta.specialty}`:'', r.meta.level||'',
     r.meta.docType==='master'?'مذكرة تخرج ماستر':r.meta.docType==='licence'?'مذكرة تخرج ليسانس':'',
     r.meta.year||'السنة الجامعية: 2026 / 2027']});
   // فهرس تلقائي (ميزة 16): صفحة وحدها بعد الغلاف
@@ -57,7 +65,7 @@ export function researchBlocks(r){
   blocks.push({kind:'h1',section:'conclusion',text:'الخاتمة',pageBreakBefore:true});
   (r.conclusion||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'conclusion',text:p,key:`conclusion:${i}`}));
   blocks.push({kind:'h1',section:'references',text:'قائمة المراجع والمصادر',pageBreakBefore:true});
-  sortRefsAlphabetical(selectReferences(r.references, r.meta.specialty, r.meta.topic)).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
+  bibliographyRefs(r).forEach((ref,i)=>blocks.push({kind:'ref',section:'references',text:`${i+1}. ${formatRef(ref,r.meta.citationStyle||'traditional')}`}));
   return blocks;
 }
 
@@ -68,9 +76,9 @@ export function researchBlocks(r){
 export function numberedFootnotes(r){
   const blocks=researchBlocks(r);
   const pos=new Map(); blocks.forEach((b,i)=>{ if(b.key) pos.set(b.key,i); });
-  const paraKeys=blocks.filter(b=>b.key && !b.key.startsWith('intro:')).map(b=>b.key);
+  const paraKeys=blocks.filter(b=>b.key && b.section==='matlab').map(b=>b.key);
   const list=(r.footnotes||[]).map((f,i)=>{
-    if(f.anchor && f.anchor.startsWith('intro:')) return null; // المقدمة بدون تهميش
+    if(f.anchor && (f.anchor.startsWith('intro:')||f.anchor.startsWith('conclusion:'))) return null; // المقدمة والخاتمة بدون تهميش
     let key=f.anchor && pos.has(f.anchor)?f.anchor:null;
     if(!key && paraKeys.length) key=paraKeys[Math.min(paraKeys.length-1, Math.floor(i*paraKeys.length/Math.max(1,(r.footnotes||[]).length)))];
     return {id:f.id||('fn'+i), text:f.text||'', anchor:key, refKey:f.refKey, order:pos.get(key)??1e9, seq:i};
@@ -101,14 +109,19 @@ export function paginateResearch(r, measure){
     if(cur)out.push(cur); return out.length?out:[''];
   };
   const byKey=footnotesByKey(r);
+  const footnoteSys=isFootnoteSystem(r.meta.citationStyle||'traditional');
+  const continuous=r.meta.footnoteNumbering==='continuous';
+  let fnCounter=0;
   const lines=[];
   researchBlocks(r).forEach(b=>{
-    if(b.kind==='cover'){ lines.push({cover:b.lines,section:'cover'}); return; }
+    if(b.kind==='cover'){ lines.push({cover:b.lines,logo:b.logo,student:b.student,university:b.university,section:'cover'}); return; }
     const size=b.kind==='h1'?40:b.kind==='h2'?36:b.kind==='h3'?32:PAGE.bodySize;
     const bold=b.kind.startsWith('h');
-    const wrapped=wrap(b.text,size,bold);
+    // أنظمة المؤلف–السنة/الأرقام: الإحالة داخل النص نفسه، بلا حواشي سفلية
+    const cites=(!footnoteSys&&b.key)?(byKey.get(b.key)||[]).map(f=>f.text).join(' '):'';
+    const wrapped=wrap(cites?b.text+' '+cites:b.text,size,bold);
     wrapped.forEach((t,i)=>{
-      const fns=(i===wrapped.length-1 && b.key)?(byKey.get(b.key)||[]):[];
+      const fns=(footnoteSys&&i===wrapped.length-1 && b.key)?(byKey.get(b.key)||[]):[];
       lines.push({text:t,size,bold,align:'right',section:b.section,matlabId:b.matlabId,
         breakBefore:!!b.pageBreakBefore && i===0, footnotes:fns});
     });
@@ -118,13 +131,13 @@ export function paginateResearch(r, measure){
   const pages=[]; let cur={lines:[],footnotes:[],section:null}; let used=0;
   const flush=()=>{ if(cur.lines.length||cur.footnotes.length)pages.push(cur); cur={lines:[],footnotes:[],section:null}; used=0; };
   lines.forEach(l=>{
-    if(l.cover){ flush(); pages.push({cover:l.cover,lines:[],footnotes:[],section:'cover'}); return; }
+    if(l.cover){ flush(); pages.push({cover:l.cover,logo:l.logo,student:l.student,university:l.university,lines:[],footnotes:[],section:'cover'}); return; }
     if(l.breakBefore) flush(); // صفحة جديدة: مقدمة/خطة/مطلب/خاتمة/مراجع
     const addFns=l.footnotes||[];
     const need=lineH + (fnHeight([...cur.footnotes,...addFns])-fnHeight(cur.footnotes));
     if(cur.lines.length && used+need>usable) flush();
     // ترقيم التهميش يتجدد كل صفحة: 1، 2، 3 داخل هذه الصفحة فقط
-    const placed=addFns.map((f,k)=>({...f,pageN:cur.footnotes.length+k+1}));
+    const placed=addFns.map((f,k)=>({...f,pageN:continuous?++fnCounter:cur.footnotes.length+k+1}));
     const line={...l,footnotes:placed,fnRefs:placed.map(f=>f.pageN)};
     if(!cur.section) cur.section=l.section;
     cur.lines.push(line); cur.footnotes.push(...placed);
@@ -140,14 +153,14 @@ export function paginateResearch(r, measure){
     const seen=new Set(); let prevKey=null; let cycle=0;
     pages.forEach(pg=>{
       (pg.footnotes||[]).forEach(f=>{ if(f.refKey){seen.add(f.refKey); prevKey=f.refKey;} cycle++; });
-      const contentLines=(pg.lines||[]).filter(l=>l.section==='matlab'||l.section==='conclusion');
+      const contentLines=footnoteSys?(pg.lines||[]).filter(l=>l.section==='matlab'):[];
       if(contentLines.length && !(pg.footnotes||[]).length){
         const ref=refs[cycle%refs.length]; cycle++;
         const key=ref.id||(ref.author+'|'+ref.title);
-        const fn={id:'fn-page-'+cycle,anchor:null,refKey:key,pageN:1,
+        const fn={id:'fn-page-'+cycle,anchor:null,refKey:key,pageN:continuous?++fnCounter:1,
           text:formatFootnote(ref,r.meta.citationStyle||'traditional',key===prevKey,seen.has(key))};
         const line=contentLines[contentLines.length-1];
-        line.footnotes=[fn]; line.fnRefs=[1];
+        line.footnotes=[fn]; line.fnRefs=[fn.pageN];
         pg.footnotes=[fn];
         seen.add(key); prevKey=key;
       }
@@ -162,7 +175,8 @@ export async function buildDocx(r, fmt={}){
   const {Document,Packer,Paragraph,TextRun,AlignmentType,FootnoteReferenceRun,PageNumber,Footer} = docx;
   const rtl = (r.meta.language||'ar')==='ar';
   const byKey=footnotesByKey(r);
-  const numbered=numberedFootnotes(r);
+  const footnoteSys=isFootnoteSystem(r.meta.citationStyle||'traditional');
+  const numbered=footnoteSys?numberedFootnotes(r):[];
   // حواشي حقيقية أسفل كل صفحة، خط 10 (20 نصف نقطة)؛ الترقيم يتجدد كل صفحة
   // عبر w:footnotePr/w:numRestart=eachPage في sectPr (يُحقن بعد التوليد).
   const footnotes={};
@@ -189,13 +203,19 @@ export async function buildDocx(r, fmt={}){
       rows:rows.map((row,ri)=>new TableRow({children:row.map(c=>cell(c,ri===0))}))});
   };
   researchBlocks(r).forEach(b=>{
-    if(b.kind==='cover'){ b.lines.forEach((l,i)=>paras.push(P(l,i===5?36:28,i===5,AlignmentType.CENTER))); }
+    if(b.kind==='cover'){
+      if(b.logo&&docx.ImageRun){try{const data=Uint8Array.from(atob(b.logo.split(',')[1]||''),c=>c.charCodeAt(0));
+        paras.push(new Paragraph({alignment:AlignmentType.CENTER,children:[new docx.ImageRun({data,transformation:{width:110,height:110}})]}));}catch(err){}}
+      else if(b.university){const initials=b.university.replace(/^جامعة\s*/,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(' ');
+        paras.push(P(initials,36,true,AlignmentType.CENTER));}
+      b.lines.forEach((l,i)=>paras.push(P(l,i===5?38:(l.startsWith('إعداد الطالب')?34:28),i===5||l.startsWith('إعداد الطالب'),AlignmentType.CENTER))); }
     else if(b.kind==='h1') paras.push(P(b.text,32,true,undefined,[],!!b.pageBreakBefore));
     else if(b.kind==='h2') paras.push(P(b.text,30,true,undefined,[],!!b.pageBreakBefore));
     else if(b.kind==='h3') paras.push(P(b.text,28,true));
     else if(b.text&&b.text.includes('|---')){ const t=mdTable(b.text); if(t)paras.push(t);
       (byKey.get(b.key)||[]).forEach(f=>paras.push(P('',28,false,undefined,[f.n]))); }
-    else paras.push(P(b.text,28,false,undefined,(byKey.get(b.key)||[]).map(f=>f.n)));
+    else { const cites=(!footnoteSys&&b.key)?' '+(byKey.get(b.key)||[]).map(f=>f.text).join(' '):'';
+      paras.push(P(b.text+cites,28,false,undefined,footnoteSys?(byKey.get(b.key)||[]).map(f=>f.n):[])); }
   });
   const doc=new Document({
     footnotes,
@@ -205,17 +225,17 @@ export async function buildDocx(r, fmt={}){
         children:[new TextRun({children:[PageNumber.CURRENT],size:20})]})]})},
       children:paras}]});
   const blob=await Packer.toBlob(doc);
-  return injectFootnoteRestart(blob);
+  return injectFootnoteRestart(blob, r.meta.footnoteNumbering==='continuous'?'continuous':'eachPage');
 }
 // حقن ترقيم التهميش المتجدد كل صفحة في word/document.xml داخل sectPr
-export async function injectFootnoteRestart(blob){
+export async function injectFootnoteRestart(blob, restart='eachPage'){
   const JSZip=(await import('jszip')).default;
   const zip=await JSZip.loadAsync(await blob.arrayBuffer());
   const file=zip.file('word/document.xml');
   if(!file) return blob;
   let xml=await file.async('string');
   if(!xml.includes('numRestart')){
-    const fnPr='<w:footnotePr><w:numRestart w:val="eachPage"/></w:footnotePr>';
+    const fnPr=`<w:footnotePr><w:numRestart w:val="${restart}"/></w:footnotePr>`;
     // ترتيب CT_SectPr: بعد header/footerReference وقبل type/pgSz
     xml=xml.replace(/(<w:sectPr[^>]*>(?:<w:(?:header|footer)Reference[^>]*\/>)*)/,'$1'+fnPr);
   }
@@ -234,15 +254,22 @@ export async function exportPdf(r, fmt={}){
     return measCanvas.measureText(text).width; };
   const pages=paginateResearch(r,measure);
   const pdf=new jsPDF({unit:'px',format:[W,H],hotfix:'px_scaling'});
+  let logoImg=null;
+  if(r.meta.logo){logoImg=await new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=r.meta.logo;});}
   pages.forEach((pg,pi)=>{
     if(pi>0)pdf.addPage([W,H]);
     const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
     const ctx=canvas.getContext('2d');
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#111111'; ctx.direction='rtl';
     if(pg.cover){
-      let y=M+60;
+      let y=M+40;
+      if(logoImg){ctx.drawImage(logoImg,W/2-70,y,140,140);y+=170;}
+      else if(pg.university){ctx.strokeStyle='#0b3d5c';ctx.lineWidth=5;ctx.beginPath();ctx.arc(W/2,y+55,55,0,7);ctx.stroke();
+        ctx.fillStyle='#0b3d5c';ctx.font='bold 40px Arial';ctx.textAlign='center';
+        ctx.fillText(pg.university.replace(/^جامعة\s*/,'').split(/\s+/).slice(0,2).map(w=>w[0]).join(' '),W/2,y+70);ctx.fillStyle='#111111';y+=150;}
+      y+=20;
       pg.cover.forEach((l,i)=>{ if(!l){y+=46;return;}
-        ctx.font=`${i===5?'bold ':''}${i===5?44:34}px "Traditional Arabic", Arial, sans-serif`;
+        ctx.font=`${(i===5||l.startsWith('إعداد الطالب'))?'bold ':''}${i===5?44:l.startsWith('إعداد الطالب')?40:34}px "Traditional Arabic", Arial, sans-serif`;
         ctx.textAlign='center'; ctx.fillText(l,W/2,y); y+=i===5?84:64; });
     } else {
       let y=M+40;
@@ -313,7 +340,7 @@ export async function exportPptx(r){
     });
   });
   slide('الخاتمة والنتائج',(r.conclusion||'').split('\n').filter(l=>/^\d\./.test(l.trim())).slice(0,6));
-  slide('المراجع والمصادر',sortRefsAlphabetical(selectReferences(r.references,r.meta.specialty,r.meta.topic))
+  slide('المراجع والمصادر',bibliographyRefs(r)
     .map(ref=>formatRef(ref,r.meta.citationStyle||'traditional')));
   slide('شكرًا لحسن إصغائكم',['أسئلتكم ومناقشتكم مرحب بها']);
   const blob=await pptx.write({outputType:'blob'});
