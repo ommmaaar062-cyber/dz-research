@@ -109,8 +109,11 @@ export default function App(){
   const notify=m=>{setToast(m);setTimeout(()=>setToast(''),3500);};
   const upsert=r=>{r.updatedAt=new Date().toISOString();r.wordCount=countWords(r);r.estimatedPages=Math.max(1,Math.round(r.wordCount/300));
     setResearches(prev=>{const i=prev.findIndex(x=>x.id===r.id); if(i>=0){const c=[...prev];c[i]=r;return c;} return [r,...prev];}); setCurrent({...r});};
-  const nav=[['home','الرئيسية',I.home,'navy'],['new','بحث جديد',I.plus,'gold'],['mine','بحوثي السابقة',I.folder,'teal'],['library','المكتبة العلمية',I.lib,'plum'],
-    ['universities','الجامعات الجزائرية',I.uni,'navy'],['specialties','التخصصات',I.spec,'rust'],['tools','أدوات البحث',I.wand,'gold'],['citation','التهميش والتوثيق',I.footnote,'plum'],['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
+  const bottomNav=[['home','الرئيسية',I.home],['new','إنشاء بحث',I.plus],['mine','بحوثي',I.folder],['tools','الأدوات',I.wand]];
+  const moreNav=[['library','المكتبة العلمية',I.lib,'plum'],['universities','الجامعات الجزائرية',I.uni,'navy'],
+    ['specialties','التخصصات',I.spec,'rust'],['citation','التهميش والتوثيق',I.footnote,'plum'],
+    ['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],
+    ['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
   return(<div className="app">
     <header className="topbar">
       <button className="brand" onClick={()=>setView('home')}><Logo s={40}/><span><b>DZ RESEARCH</b><small>أنجز بحثك الجامعي باحترافية</small></span></button>
@@ -122,8 +125,8 @@ export default function App(){
         <button className="icon-btn" aria-label="الوضع الليلي" onClick={()=>setDark(!dark)}><Icon d={dark?I.sun:I.moon}/></button>
       </div>
     </header>
-    <nav className="mainnav">{nav.map(([v,l,ic,tone])=>(
-      <button key={v} className={view===v?'active':''} onClick={()=>setView(v)}><IconTile d={ic} tone={tone} size="sm"/>{l}</button>))}</nav>
+    <nav className="bottomnav" aria-label="التنقل الرئيسي">{bottomNav.map(([v,l,ic])=>(
+      <button key={v} className={view===v||(v==='mine'&&view==='editor')?'active':''} onClick={()=>setView(v)}><Icon d={ic} s={24}/><span>{l}</span></button>))}</nav>
     <main>
       {view==='home'&&<Home go={setView} count={researches.length}/>}
       {view==='new'&&<NewResearch custom={custom} profile={profile} onDone={r=>{upsert(r);setJustDone(true);setView('editor');notify('تم إنجاز البحث — ادخل إلى ملف PDF أو حرّره');}} notify={notify}/>}
@@ -133,40 +136,36 @@ export default function App(){
       {view==='universities'&&<Universities custom={custom} notify={notify}/>}
       {view==='specialties'&&<ListPage title="التخصصات الجامعية" items={[...SPECIALTIES,...custom.specialties]} icon={I.spec}/>}
       {view==='citation'&&<CitationStudio researches={researches} notify={notify}/>}
-      {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setJustDone(false);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark}/>}
+      {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setJustDone(false);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark} go={setView} moreNav={moreNav}/>}
       {view==='posts'&&<Posts profile={profile} notify={notify}/>}
       {view==='stats'&&<Stats researches={researches}/>}
       {view==='help'&&<Help/>}
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.3.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
+    <footer>DZ RESEARCH v2.4.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
 function Home({go,count}){
-  const cards=[['new','إنشاء بحث جديد','اكتب موضوعك فقط ودع المنصة تقترح العنوان والإشكالية والخطة',I.plus,'gold'],
-    ['mine','بحوثي السابقة',`${count} بحث محفوظ على جهازك`,I.folder,'teal'],
-    ['library','المكتبة العلمية','كتب ومقالات ومجلات ASJP ومراجع حقيقية',I.lib,'plum'],
-    ['universities','الجامعات الجزائرية','قائمة الجامعات والمراكز الجامعية',I.uni,'navy'],
-    ['specialties','التخصصات الجامعية','اقتصاد، حقوق، هندسة، طب وغيرها',I.spec,'rust'],
-    ['tools','أدوات البحث','مذكرة تخرج، عرض تقديمي، استبيان، ترجمة، كشف تشابه وأكثر',I.wand,'gold'],
-    ['citation','التهميش والتوثيق الأكاديمي','APA وHarvard وChicago وMLA وISO وIEEE وVancouver والتقليدي الجزائري، مع إدارة المراجع',I.footnote,'plum'],
-    ['posts','منشورات الطلبة','شارك بحثك واطّلع على منشورات زملائك',I.users,'teal'],
-    ['stats','إحصائياتي','بحوثك وصفحاتك ومراجعك في نظرة واحدة',I.chart,'navy'],
-    ['help','المساعدة','كيف تنجز بحثك خطوة بخطوة',I.help,'slate']];
+  const cards=[['new','إنشاء بحث','عنوان البحث فقط، والباقي علينا',I.plus,'gold'],
+    ['mine','بحوثي',`${count} بحث محفوظ — افتحه PDF أو عدّله في Word`,I.folder,'teal'],
+    ['tools','الأدوات','كل الأقسام: مكتبة، جامعات، تهميش، منشورات وأكثر',I.wand,'navy'],
+    ['citation','التهميش والتوثيق','APA والتقليدي الجزائري وكل الأنظمة',I.footnote,'plum']];
   return(<section>
     <div className="hero"><Logo s={84}/><h1>DZ RESEARCH</h1>
       <p className="slogan">أنجز بحثك الجامعي باحترافية</p>
-      <p>اكتب موضوع البحث فقط، وستقترح المنصة عنوانًا أكاديميًا وإشكالية وفرضيات وخطة مباحث ومطالب، ثم تولّد بحثًا منظمًا بمراجع حقيقية وتهميش أسفل الصفحات، قابلًا للتحرير والتصدير Word وPDF.</p>
-      <button className="primary big" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث جديد</button>
-      <a className="primary big apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone}/> تحميل تطبيق أندرويد</a>
-      <a className="primary big fb-btn" href={FB_URL} target="_blank" rel="noreferrer"><FbIcon/> تابعنا على فيسبوك</a>
+      <p>اكتب عنوان البحث فقط، ثم ادخل مباشرة إلى PDF أو عدّل بحثك في Word.</p>
+      <button className="primary big hero-cta" onClick={()=>go('new')}><Icon d={I.plus}/> إنشاء بحث</button>
+      <div className="hero-links">
+        <a className="btn apk-btn" href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={17}/> تطبيق أندرويد</a>
+        <a className="btn fb-btn" href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={17}/> تابعنا على فيسبوك</a>
+      </div>
       <div className="hero-chips">
         <span><Icon d={I.layers} s={17}/> مباحث ومطالب بلا فصول</span>
         <span><Icon d={I.footnote} s={17}/> تهميش أسفل كل صفحة</span>
         <span><Icon d={I.shieldCheck} s={17}/> مراجع متحقق منها أكثر من 3 مرات</span>
-        <span><Icon d={I.file} s={17}/> تصدير Word وPDF</span>
+        <span><Icon d={I.file} s={17}/> دخول مباشر إلى PDF وتعديل في Word</span>
       </div></div>
     <div className="grid">{cards.map(([v,t,d,ic,tone])=>(
       <button key={v} className="card" onClick={()=>go(v)}><IconTile d={ic} tone={tone} size="lg"/><b>{t}</b><small>{d}</small></button>))}</div>
@@ -241,6 +240,7 @@ function NewResearch({custom,profile,onDone,notify}){
       <div className="actions"><VoiceButton onText={t=>set('topic',t)} notify={notify}/>
         <span className="muted">بحث صوتي: املِ عنوان بحثك بصوتك (حسب دعم المتصفح)</span></div>
     </div>
+    <details className="more-options"><summary>خيارات إضافية — القسم، التخصص، المستوى، نظام التهميش</summary>
     <div className="form-grid">
       <Field label="القسم"><input list="deps" value={meta.department} onChange={e=>set('department',e.target.value)}/>
         <datalist id="deps">{departmentsOf(meta.faculty).map(d=><option key={d} value={d}/>)}</datalist></Field>
@@ -256,7 +256,7 @@ function NewResearch({custom,profile,onDone,notify}){
         {CITATION_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></Field>
       {isFootnoteSystem(meta.citationStyle)&&<Field label="ترقيم الحواشي"><select value={meta.footnoteNumbering} onChange={e=>set('footnoteNumbering',e.target.value)}>
         <option value="restart">يتجدد كل صفحة (1، 2، 3)</option><option value="continuous">متسلسل عبر البحث</option></select></Field>}
-    </div>
+    </div></details>
     <PlanOptions mabahithCount={meta.mabahithCount} matalibCount={meta.matalibCount} caseStudy={meta.caseStudy}
       onCounts={setCounts} onCaseStudy={setCaseStudy}/>
     <p className="muted">كل المعلومات اختيارية عدا عنوان البحث — يمكنك تجاوزها وإكمالها لاحقًا في صفحة الغلاف. عدد المباحث والمطالب ودراسة الحالة يمكنك تغييرها أيضًا في خطة البحث بعد التحليل.</p>
@@ -379,7 +379,8 @@ function Mine({researches,setResearches,open,notify}){
       <small>{r.meta.specialty} · {r.estimatedPages} صفحة تقريبًا · {r.wordCount} كلمة</small>
       <small>أُنشئ: {new Date(r.createdAt).toLocaleDateString('ar-DZ')} · آخر تعديل: {new Date(r.updatedAt).toLocaleDateString('ar-DZ')}</small>
       <div className="actions"><button className="primary" onClick={()=>open(r)}><Icon d={I.edit} s={16}/> فتح وتحرير</button>
-        <button onClick={()=>exportDocx(r)}><Icon d={I.file} s={16}/> Word</button><button className="primary" onClick={async()=>{const how=await openPdf(r);notify(how==='opened'?'فُتح ملف PDF':'نُزّل ملف PDF');}}><Icon d={I.file} s={16}/> دخول إلى ملف PDF</button>
+        <button className="primary" onClick={async()=>{const how=await openPdf(r);notify(how==='opened'?'فُتح ملف PDF':'نُزّل ملف PDF');}}><Icon d={I.file} s={16}/> دخول مباشر إلى PDF</button>
+        <button onClick={async()=>{await exportDocx(r);notify('نُزّل ملف Word — افتحه وعدّل فيه بحرية');}}><Icon d={I.edit} s={16}/> تعديل في Word</button>
         <button aria-label="حذف" onClick={()=>{if(confirm('حذف هذا البحث نهائيًا؟'))setResearches(researches.filter(x=>x.id!==r.id));}}><Icon d={I.trash} s={17}/></button></div>
     </div>))}</div></section>);
 }
@@ -409,9 +410,12 @@ function Editor({r:initial,save,notify,justDone}){
     <p className="muted">{r.wordCount} كلمة · حوالي {r.estimatedPages} صفحة · حفظ تلقائي على جهازك</p>
     {justDone&&<div className="done-banner">
       <span><b>تم إنجاز البحث</b><small>{r.analysis.title} · {r.plan.length} مباحث{r.meta.caseStudy?' · مع دراسة حالة':' · بدون دراسة حالة'}</small></span>
-      <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول إلى ملف PDF</button>
+      <div className="done-actions">
+        <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول مباشر إلى PDF</button>
+        <button className="primary big word-edit" onClick={async()=>{await exportDocx(r,fmt);notify('نُزّل ملف Word — افتحه وعدّل فيه بحرية');}}><Icon d={I.edit}/> تعديل في Word</button>
+      </div>
+      <small className="done-note">ملف Word قابل للتعديل بالكامل: النص والعناوين والتهميش الحقيقي أسفل الصفحات.</small>
       <button onClick={()=>exportPdf(r,fmt)}><Icon d={I.down} s={17}/> تحميل PDF</button>
-      <button onClick={()=>exportDocx(r,fmt)}><Icon d={I.file} s={17}/> تحميل Word</button>
     </div>}
     <SectionTitle level={3} icon={I.bookmark} tone="plum">صفحة الغلاف</SectionTitle>
     <div className="form-grid">
@@ -490,8 +494,8 @@ function Editor({r:initial,save,notify,justDone}){
     </div>
     <p className="muted">A4 · نص 14 · عناوين 16 · تهميش 10 أسفل كل صفحة برقم مرتفع في النص وترقيم يتجدد كل صفحة (1، 2، 3) · مقدمة وحدها بلا تهميش · خطة وحدها · كل مطلب في صفحة · هوامش 2.5 سم · في المعاينة وWord وPDF.</p>
     <div className="actions">
-      <button className="primary big" onClick={()=>exportDocx(r,fmt)}><Icon d={I.file}/> تصدير Word DOCX</button>
-      <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول إلى ملف PDF</button>
+      <button className="primary big pdf-enter" onClick={enterPdf}><Icon d={I.file}/> دخول مباشر إلى PDF</button>
+      <button className="primary big word-edit" onClick={async()=>{await exportDocx(r,fmt);notify('نُزّل ملف Word — افتحه وعدّل فيه بحرية');}}><Icon d={I.edit}/> تعديل في Word</button>
       <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تحميل PDF</button>
       <button onClick={()=>setPreview(!preview)}><Icon d={I.eye} s={17}/>{preview?'إخفاء معاينة الصفحات':'معاينة الصفحات والتهميش'}</button>
       <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),350);}}><Icon d={I.printer} s={17}/> طباعة</button>
@@ -566,7 +570,7 @@ function Help(){return(<section className="panel"><SectionTitle icon={I.help} to
     <li><b>التنسيق مثل جامعات الجزائر</b>: المقدمة نصف صفحة في صفحة وحدها، بلا أسئلة فرعية وبلا تهميش، مع إشكالية سؤال واحد حول البحث؛ خطة البحث في صفحة وحدها، كل مطلب في صفحة وحدها، والتهميش في جميع صفحات المطالب أسفل كل صفحة بترقيم يتجدد كل صفحة (1، 2، 3) ورقم مرتفع في النص، من 7–8 مراجع حقيقية.</li>
     <li><b>عدد المباحث والمطالب</b>: اختر من 1 إلى 6 مباحث ومن 1 إلى 5 مطالب في كل مبحث بأزرار الزيادة والنقصان أو الاختيار المباشر، في إنشاء البحث أو في خطة البحث.</li>
     <li><b>دراسة الحالة اختيارية</b>: مفتاح «إضافة دراسة حالة» مغلق افتراضيًا فيكون البحث بدون دراسة حالة؛ فعّله فقط إن طلبها أستاذك فتُضاف مع استبيان وجدول تحليل.</li>
-    <li><b>عند إنجاز البحث</b> اضغط «دخول إلى ملف PDF» لفتح ملف البحث مباشرة، أو «تحميل PDF» لتنزيله، وWord DOCX قابل للتحرير بتنسيق جامعي.</li>
+    <li><b>عند إنجاز البحث</b> اضغط «دخول مباشر إلى PDF» لفتح ملف البحث مباشرة، أو «تعديل في Word» لتنزيل ملف Word قابل للتعديل بالكامل بحواشٍ حقيقية، أو «تحميل PDF» لتنزيله.</li>
   </ol>
   <SectionTitle level={3} icon={I.footnote} tone="gold">نظام التهميش والتوثيق الأكاديمي</SectionTitle>
   <ul className="help">
@@ -877,7 +881,7 @@ function ResearchTools({r,setR,notify}){
       <small>{c.template.mabahith.join(' ← ')}</small></div>))}</div>
   </div>);
 }
-function Tools({researches,open,notify,themeId,setThemeId,dark,setDark}){
+function Tools({researches,open,notify,themeId,setThemeId,dark,setDark,go,moreNav=[]}){
   const [summary,setSummary]=useState('');const [busy,setBusy]=useState(false);
   const [cloud,setCloud]=useState(null);
   const onPdf=async e=>{const f=e.target.files[0];if(!f)return;setBusy(true);
@@ -885,7 +889,10 @@ function Tools({researches,open,notify,themeId,setThemeId,dark,setDark}){
       setSummary(`ملخص ${f.name} (${pages} صفحة):\n`+summarizeText(text,10));
     }catch(err){notify('تعذر قراءة PDF — قد يكون ممسوحًا ضوئيًا بلا نص');}
     setBusy(false);};
-  return(<section className="panel"><SectionTitle icon={I.wand} tone="gold">أدوات البحث</SectionTitle>
+  return(<section className="panel"><SectionTitle icon={I.wand} tone="gold">الأدوات وكل الأقسام</SectionTitle>
+    <div className="grid">{moreNav.map(([v,t,ic,tone])=>(
+      <button key={v} className="card" onClick={()=>go(v)}><IconTile d={ic} tone={tone}/><b>{t}</b></button>))}</div>
+    <SectionTitle level={3} icon={I.sparkles} tone="teal">أدوات سريعة</SectionTitle>
     <div className="grid">
       <div className="card static"><IconTile d={I.graduation} tone="plum"/><b>مذكرة تخرج ليسانس/ماستر</b>
         <small>اخترها من نوع البحث عند الإنشاء: قالب كامل 40/70 صفحة بمباحث ومطالب.</small></div>

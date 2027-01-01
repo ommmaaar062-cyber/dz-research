@@ -320,4 +320,13 @@ ok(F.thesisStructure('licence').mabahith===3&&F.thesisStructure('master').mabahi
 const exp=await import('../src/export.js');
 ok(typeof exp.openPdf==='function'&&typeof exp.buildPdfBlob==='function'&&typeof exp.exportPdf==='function','v2.3 openPdf/buildPdfBlob/exportPdf wired');
 
+// ---- v2.4.0 واجهة بسيطة + PDF مباشر + تعديل Word ----
+const appSrc=await import('node:fs').then(fs=>fs.readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8'));
+ok(appSrc.includes('bottomnav')&&['الرئيسية','إنشاء بحث','بحوثي','الأدوات'].every(x=>appSrc.includes(x)),'v2.4 bottom nav 4 simple items');
+ok((appSrc.match(/دخول مباشر إلى PDF/g)||[]).length>=3,'v2.4 direct PDF button in done/editor/mine');
+ok((appSrc.match(/تعديل في Word/g)||[]).length>=3&&appSrc.includes('قابل للتعديل بالكامل'),'v2.4 Word edit button + editable note');
+ok(appSrc.includes('moreNav')&&appSrc.includes('كل الأقسام'),'v2.4 all sections reachable from Tools');
+ok(appSrc.includes('v2.4.0'),'v2.4 footer version');
+ok(typeof exp.exportDocx==='function','v2.4 exportDocx editable DOCX wired');
+
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
