@@ -118,3 +118,10 @@ h3.section-title{font-size:18px;margin:22px 0 12px}
 footer a{display:inline-flex;align-items:center;gap:5px}
 button .ic,a.btn .ic{flex:none}
 @media print{.tile,.hero-chips{display:none!important}}
+
+/* v2.0.0 charts/themes */
+.chart{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.chart-row{display:flex;align-items:center;gap:10px}
+.chart-label{min-width:130px;font-weight:600}
+.chart-bar{display:inline-block;height:20px;min-width:3px;border-radius:5px;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .3s}
+.swatch{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid var(--border)}

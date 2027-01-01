@@ -21,7 +21,16 @@ export function researchBlocks(r){
     '', r.analysis.title, '', r.meta.module?`مقياس: ${r.meta.module}`:'',
     r.meta.student?`إعداد الطالب: ${r.meta.student}`:'إعداد الطالب: ....................',
     r.meta.supervisor?`إشراف الأستاذ: ${r.meta.supervisor}`:'إشراف الأستاذ: ....................',
+    r.meta.docType==='master'?'مذكرة تخرج ماستر':r.meta.docType==='licence'?'مذكرة تخرج ليسانس':'',
     r.meta.year||'السنة الجامعية: 2026 / 2027']});
+  // فهرس تلقائي (ميزة 16): صفحة وحدها بعد الغلاف
+  blocks.push({kind:'h1',section:'toc',text:'فهرس المحتويات',pageBreakBefore:true});
+  blocks.push({kind:'p',section:'toc',text:'المقدمة'});
+  blocks.push({kind:'p',section:'toc',text:'خطة البحث'});
+  r.plan.forEach((b,i)=>{ blocks.push({kind:'p',section:'toc',text:`المبحث ${ord(i+1)}: ${b.title}`});
+    b.matalib.forEach((m,j)=>blocks.push({kind:'p',section:'toc',text:`    المطلب ${ord(j+1)}: ${m.title}`})); });
+  blocks.push({kind:'p',section:'toc',text:'الخاتمة'});
+  blocks.push({kind:'p',section:'toc',text:'قائمة المراجع والمصادر'});
   // المقدمة: صفحة وحدها، بدون تهميش
   blocks.push({kind:'h1',section:'intro',text:'المقدمة',pageBreakBefore:true});
   (r.intro||'').split('\n').filter(Boolean).forEach((p,i)=>blocks.push({kind:'p',section:'intro',text:p,key:`intro:${i}`}));
@@ -167,11 +176,25 @@ export async function buildDocx(r, fmt={}){
     alignment:align||(rtl?AlignmentType.RIGHT:AlignmentType.LEFT), bidirectional:rtl,
     pageBreakBefore,
     spacing:{line:Math.round(240*(fmt.spacing||1.5)),after:120}});
+  const {Table,TableRow,TableCell,WidthType}=docx;
+  const mdTable=text=>{
+    const rows=text.split('\n').filter(l=>l.trim().startsWith('|'))
+      .map(l=>l.split('|').slice(1,-1).map(c=>c.trim()))
+      .filter(r=>r.length&&!r.every(c=>/^-+$/.test(c)));
+    if(rows.length<2)return null;
+    const cell=(c,bold)=>new TableCell({children:[new Paragraph({
+      children:[new TextRun({text:c,size:24,bold,font:fmt.font||'Traditional Arabic'})],
+      bidirectional:rtl,alignment:rtl?AlignmentType.RIGHT:AlignmentType.LEFT})]});
+    return new Table({width:{size:100,type:WidthType.PERCENTAGE},
+      rows:rows.map((row,ri)=>new TableRow({children:row.map(c=>cell(c,ri===0))}))});
+  };
   researchBlocks(r).forEach(b=>{
     if(b.kind==='cover'){ b.lines.forEach((l,i)=>paras.push(P(l,i===5?36:28,i===5,AlignmentType.CENTER))); }
     else if(b.kind==='h1') paras.push(P(b.text,32,true,undefined,[],!!b.pageBreakBefore));
     else if(b.kind==='h2') paras.push(P(b.text,30,true,undefined,[],!!b.pageBreakBefore));
     else if(b.kind==='h3') paras.push(P(b.text,28,true));
+    else if(b.text&&b.text.includes('|---')){ const t=mdTable(b.text); if(t)paras.push(t);
+      (byKey.get(b.key)||[]).forEach(f=>paras.push(P('',28,false,undefined,[f.n]))); }
     else paras.push(P(b.text,28,false,undefined,(byKey.get(b.key)||[]).map(f=>f.n)));
   });
   const doc=new Document({
@@ -258,3 +281,42 @@ function download(blob,name){
   }
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
+
+// عرض تقديمي PowerPoint من البحث (ميزة 2)
+export async function exportPptx(r){
+  const PptxGenJS=(await import('pptxgenjs')).default;
+  const pptx=new PptxGenJS(); pptx.rtl=true;
+  const NAVY='0B3D5C',GOLD='C9A227';
+  const slide=(title,bullets,sub)=>{
+    const sl=pptx.addSlide();
+    sl.background={color:'FFFFFF'};
+    sl.addShape('rect',{x:0,y:0,w:'100%',h:1.05,fill:{color:NAVY}});
+    sl.addText(title,{x:0.4,y:0.18,w:9.2,h:0.7,fontSize:26,bold:true,color:'FFFFFF',align:'right',fontFace:'Arial'});
+    if(sub)sl.addText(sub,{x:0.4,y:1.25,w:9.2,h:0.5,fontSize:16,color:GOLD,align:'right',fontFace:'Arial'});
+    sl.addText((bullets||[]).filter(Boolean).map(t=>({text:String(t).slice(0,220),options:{bullet:true,breakLine:true}})),
+      {x:0.5,y:sub?1.85:1.4,w:9,h:3.6,fontSize:17,color:'14202B',align:'right',fontFace:'Arial',lineSpacing:26});
+    sl.addText('DZ RESEARCH',{x:0.4,y:5.25,w:9.2,h:0.3,fontSize:11,color:'888888',align:'center'});
+    return sl;
+  };
+  slide(r.analysis.title,[r.meta.university,r.meta.faculty,r.meta.specialty,
+    r.meta.student?('إعداد الطالب: '+r.meta.student):'',r.meta.supervisor?('إشراف الأستاذ: '+r.meta.supervisor):'',r.meta.year],
+    r.meta.docType==='master'?'مذكرة تخرج ماستر':r.meta.docType==='licence'?'مذكرة تخرج ليسانس':'بحث جامعي');
+  slide('الإشكالية',[r.analysis.problematique]);
+  slide('الفرضيات',r.analysis.hypotheses||[]);
+  slide('خطة البحث',r.plan.map((b,i)=>`المبحث ${ord(i+1)}: ${b.title}`));
+  r.plan.forEach((b,i)=>{
+    slide(`المبحث ${ord(i+1)}: ${b.title}`,b.matalib.map((m,j)=>`المطلب ${ord(j+1)}: ${m.title}`));
+    b.matalib.forEach(m=>{
+      const first=(m.content||'').split('\n\n')[0]||'';
+      const sents=first.split(/(?<=[.؟])\s+/).slice(0,4);
+      slide(m.title,sents.length?sents:[first.slice(0,220)]);
+    });
+  });
+  slide('الخاتمة والنتائج',(r.conclusion||'').split('\n').filter(l=>/^\d\./.test(l.trim())).slice(0,6));
+  slide('المراجع والمصادر',sortRefsAlphabetical(selectReferences(r.references,r.meta.specialty,r.meta.topic))
+    .map(ref=>formatRef(ref,r.meta.citationStyle||'traditional')));
+  slide('شكرًا لحسن إصغائكم',['أسئلتكم ومناقشتكم مرحب بها']);
+  const blob=await pptx.write({outputType:'blob'});
+  download(blob,`${safeName(r.analysis.title)}.pptx`);
+}
+export {download as downloadBlob, safeName};

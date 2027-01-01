@@ -1,7 +1,11 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {UNIVERSITIES,SPECIALTIES,LEVELS,CITATION_STYLES,ASJP_JOURNALS} from './data.js';
 import {analyzeTopic,proposePlan,generateResearch,fetchReferences,formatRef,sortRefsAlphabetical,selectReferences,countWords,rephraseLocal,verifyReference,ORIGIN_LABEL} from './engine.js';
-import {exportDocx,exportPdf,ord,paginateResearch,numberedFootnotes} from './export.js';
+import {exportDocx,exportPdf,exportPptx,ord,paginateResearch,numberedFootnotes} from './export.js';
+import {DOC_TYPES,thesisStructure,similarityReport,translateText,parseTableData,chartBars,markdownTable,
+ analyzeSurvey,parseSurveyCsv,surveySummaryText,encodeShare,decodeShare,UNIVERSITY_PRESETS,THEMES,
+ summarizeText,extractPdfText,defenseQuestions,comparePlan,PLAN_TEMPLATES,asjpSearchLinks,proofreadLocal,proofreadApi,
+ statsOf,cloudPosts,cloudPublishPost,cloudSaveResearch,cloudLoadResearches,deviceId} from './features.js';
 
 const I={
  home:'M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z',
@@ -55,6 +59,14 @@ const I={
  bookmark:'M6 3h12v18l-6-4-6 4z',
  clipboard:'M8 2h8v4H8zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4',
  sparkles:'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',
+ chart:'M3 3v18h18M8 17V9M13 17V5M18 17v-7',
+ presentation:'M3 4h18v11H3zM12 15v3M8 21l4-3 4 3M8 11l3-3 2 2 3-4',
+ mic:'M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zM19 10v1a7 7 0 0 1-14 0v-1M12 18v4',
+ share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',
+ users:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+ cloud:'M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z',
+ palette:'M12 22a10 10 0 1 1 10-10c0 2.5-2 3.5-4 3.5h-2a2.5 2.5 0 0 0-1.8 4c.6.7.3 2.5-2.2 2.5zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',
+ graduation:'M12 4L1 9l11 5 9-4.1V15M5 11.5V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-4.5',
  scale:'M12 3v18M5 21h14M12 6l-5 0M12 6l5 0M7 6l-2.5 6a3.5 3.5 0 0 0 5 0zM17 6l-2.5 6a3.5 3.5 0 0 0 5 0z'
 };
 const Icon=({d,s=22})=>(<svg className="ic" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>);
@@ -79,6 +91,12 @@ export default function App(){
   const [custom,setCustom]=useState(()=>load('dzr_custom',{universities:[],specialties:[],library:[]}));
   const [current,setCurrent]=useState(null);
   const [toast,setToast]=useState('');
+  const [themeId,setThemeId]=useState(()=>load('dzr_theme','navy'));
+  useEffect(()=>{const t=THEMES.find(x=>x.id===themeId)||THEMES[0];
+    document.documentElement.style.setProperty('--accent',t.accent);
+    document.documentElement.style.setProperty('--gold',t.gold);save('dzr_theme',themeId);},[themeId]);
+  useEffect(()=>{const m=location.hash.match(/share=([A-Za-z0-9_-]+)/);
+    if(m){try{const r=decodeShare(m[1]);if(r&&r.analysis){upsert(r);setView('editor');notify('فُتح بحث مشترك عبر الرابط');}}catch(e){notify('رابط مشاركة غير صالح');}}},[]);
   useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';save('dzr_dark',dark);},[dark]);
   useEffect(()=>{save('dzr_lang',lang);document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';},[lang]);
   useEffect(()=>save('dzr_researches',researches),[researches]);
@@ -88,7 +106,7 @@ export default function App(){
   const upsert=r=>{r.updatedAt=new Date().toISOString();r.wordCount=countWords(r);r.estimatedPages=Math.max(1,Math.round(r.wordCount/300));
     setResearches(prev=>{const i=prev.findIndex(x=>x.id===r.id); if(i>=0){const c=[...prev];c[i]=r;return c;} return [r,...prev];}); setCurrent({...r});};
   const nav=[['home','الرئيسية',I.home,'navy'],['new','بحث جديد',I.plus,'gold'],['mine','بحوثي السابقة',I.folder,'teal'],['library','المكتبة العلمية',I.lib,'plum'],
-    ['universities','الجامعات الجزائرية',I.uni,'navy'],['specialties','التخصصات',I.spec,'rust'],['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
+    ['universities','الجامعات الجزائرية',I.uni,'navy'],['specialties','التخصصات',I.spec,'rust'],['tools','أدوات البحث',I.wand,'gold'],['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
   return(<div className="app">
     <header className="topbar">
       <button className="brand" onClick={()=>setView('home')}><Logo s={40}/><span><b>DZ RESEARCH</b><small>أنجز بحثك الجامعي باحترافية</small></span></button>
@@ -109,11 +127,14 @@ export default function App(){
       {view==='library'&&<Library custom={custom} notify={notify}/>}
       {view==='universities'&&<ListPage title="الجامعات الجزائرية" items={[...UNIVERSITIES,...custom.universities]} icon={I.uni}/>}
       {view==='specialties'&&<ListPage title="التخصصات الجامعية" items={[...SPECIALTIES,...custom.specialties]} icon={I.spec}/>}
+      {view==='tools'&&<Tools researches={researches} open={r=>{setCurrent(r);setView('editor');}} notify={notify} themeId={themeId} setThemeId={setThemeId} dark={dark} setDark={setDark}/>}
+      {view==='posts'&&<Posts profile={profile} notify={notify}/>}
+      {view==='stats'&&<Stats researches={researches}/>}
       {view==='help'&&<Help/>}
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v1.6.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
+    <footer>DZ RESEARCH v2.0.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }
@@ -123,6 +144,9 @@ function Home({go,count}){
     ['library','المكتبة العلمية','كتب ومقالات ومجلات ASJP ومراجع حقيقية',I.lib,'plum'],
     ['universities','الجامعات الجزائرية','قائمة الجامعات والمراكز الجامعية',I.uni,'navy'],
     ['specialties','التخصصات الجامعية','اقتصاد، حقوق، هندسة، طب وغيرها',I.spec,'rust'],
+    ['tools','أدوات البحث','مذكرة تخرج، عرض تقديمي، استبيان، ترجمة، كشف تشابه وأكثر',I.wand,'gold'],
+    ['posts','منشورات الطلبة','شارك بحثك واطّلع على منشورات زملائك',I.users,'teal'],
+    ['stats','إحصائياتي','بحوثك وصفحاتك ومراجعك في نظرة واحدة',I.chart,'navy'],
     ['help','المساعدة','كيف تنجز بحثك خطوة بخطوة',I.help,'slate']];
   return(<section>
     <div className="hero"><Logo s={84}/><h1>DZ RESEARCH</h1>
@@ -145,7 +169,7 @@ function Field({label,children}){return(<label className="field"><span>{label}</
 function NewResearch({custom,profile,onDone,notify}){
   const [step,setStep]=useState(1);
   const [meta,setMeta]=useState({topic:'',university:profile.university||'',faculty:'',department:'',specialty:profile.specialty||'العلوم الاقتصادية',
-    level:'السنة الثالثة ليسانس',module:'',language:'ar',student:profile.name||'',supervisor:'',year:'2026 / 2027',citationStyle:'traditional'});
+    level:'السنة الثالثة ليسانس',module:'',language:'ar',docType:'research',preset:'standard',student:profile.name||'',supervisor:'',year:'2026 / 2027',citationStyle:'traditional'});
   const [analysis,setAnalysis]=useState(null);
   const [type,setType]=useState('normal'); const [pages,setPages]=useState(10);
   const [refsLoading,setRefsLoading]=useState(false);
@@ -161,13 +185,16 @@ function NewResearch({custom,profile,onDone,notify}){
   const setA=(k,v)=>setAnalysis(a=>({...a,[k]:v}));
   const setPlan=plan=>setAnalysis(a=>({...a,plan}));
   const generate=()=>{
-    const p=type==='detailed'?30:type==='normal'?10:pages;
-    onDone(generateResearch(meta,analysis,analysis.plan,p));
+    const p=type==='detailed'?30:type==='normal'?10:type==='licence'?40:type==='master'?70:pages;
+    const docType=type==='licence'||type==='master'?type:'research';
+    onDone(generateResearch({...meta,docType},analysis,analysis.plan,p));
   };
   if(step===1)return(<section className="panel"><SectionTitle icon={I.plus} tone="gold">إنشاء بحث جديد</SectionTitle>
     <Field label="اكتب موضوع البحث الذي تريد إنجازه">
       <textarea rows={3} value={meta.topic} onChange={e=>set('topic',e.target.value)}
         placeholder="مثال: دور الذكاء الاصطناعي في تطوير التسويق الإلكتروني في الجزائر"/></Field>
+    <div className="actions"><VoiceButton onText={t=>set('topic',t)} notify={notify}/>
+      <span className="muted">بحث صوتي: املِ موضوع بحثك بصوتك (حسب دعم المتصفح)</span></div>
     <div className="form-grid">
       <Field label="الجامعة"><input list="unis" value={meta.university} onChange={e=>set('university',e.target.value)} placeholder="اختر أو اكتب"/>
         <datalist id="unis">{[...UNIVERSITIES,...custom.universities].map(u=><option key={u} value={u}/>)}</datalist></Field>
@@ -180,6 +207,8 @@ function NewResearch({custom,profile,onDone,notify}){
       <Field label="اسم المقياس"><input value={meta.module} onChange={e=>set('module',e.target.value)}/></Field>
       <Field label="لغة البحث"><select value={meta.language} onChange={e=>set('language',e.target.value)}>
         <option value="ar">العربية</option><option value="fr">الفرنسية</option><option value="en">الإنجليزية</option></select></Field>
+      <Field label="قالب الجامعة (التنسيق)"><select value={meta.preset} onChange={e=>set('preset',e.target.value)}>
+        {UNIVERSITY_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
       <Field label="طريقة التوثيق"><select value={meta.citationStyle} onChange={e=>set('citationStyle',e.target.value)}>
         {CITATION_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></Field>
     </div>
@@ -199,8 +228,13 @@ function NewResearch({custom,profile,onDone,notify}){
     <PlanEditor plan={analysis.plan} setPlan={setPlan} topic={meta.topic}/>
     <SectionTitle level={3} icon={I.sliders} tone="gold">نوع البحث</SectionTitle>
     <div className="type-row">
-      {[['normal','البحث العادي','حوالي 10 صفحات (نحو 3000 كلمة)',I.file,'teal'],['detailed','البحث المفصل','حوالي 30 صفحة (نحو 9000 كلمة)',I.book,'navy'],['custom','مخصص','اختر عدد الصفحات (نحو 300 كلمة/صفحة)',I.sliders,'gold']].map(([v,t,d,ic,tone])=>(
-        <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>setType(v)}><IconTile d={ic} tone={tone}/><b>{t}</b><small>{d}</small></button>))}
+      {[['normal','البحث العادي','حوالي 10 صفحات (نحو 3000 كلمة)',I.file,'teal'],['detailed','البحث المفصل','حوالي 30 صفحة (نحو 9000 كلمة)',I.book,'navy'],
+        ['licence','مذكرة تخرج ليسانس','قالب كامل حوالي 40 صفحة، 3 مباحث وجانب تطبيقي',I.graduation,'plum'],
+        ['master','مذكرة تخرج ماستر','قالب كامل حوالي 70 صفحة، 4 مباحث ودراسة حالة',I.graduation,'rust'],
+        ['custom','مخصص','اختر عدد الصفحات (نحو 300 كلمة/صفحة)',I.sliders,'gold']].map(([v,t,d,ic,tone])=>(
+        <button key={v} className={'type-card'+(type===v?' active':'')} onClick={()=>{setType(v);
+          if(v==='licence'||v==='master'){const st=thesisStructure(v);setPlan(proposePlan(meta.topic,st.mabahith,st.matalib));}
+        }}><IconTile d={ic} tone={tone}/><b>{t}</b><small>{d}</small></button>))}
     </div>
     {type==='custom'&&<Field label={`عدد الصفحات: ${pages}`}><input type="range" min="5" max="60" value={pages} onChange={e=>setPages(+e.target.value)}/></Field>}
     <SectionTitle level={3} icon={I.shieldCheck} tone="teal">مراجع البحث ({analysis.references.length} من 7–8 — جزائرية وعربية أولًا، كل مرجع متحقق منه أكثر من 3 مرات، والأجنبي مترجم) {refsLoading&&'(جارٍ جلب مراجع حقيقية من Crossref وOpenAlex...)'}</SectionTitle>
@@ -277,7 +311,8 @@ function Mine({researches,setResearches,open,notify}){
 }
 function Editor({r:initial,save,notify}){
   const [r,setR]=useState(()=>({...initial,footnotes:(initial.footnotes||[]).map((f,i)=>({id:'fn-old-'+i,...f}))}));
-  const [fmt,setFmt]=useState({font:'Traditional Arabic',spacing:1.5});
+  const preset0=UNIVERSITY_PRESETS.find(p=>p.id===initial.meta.preset)||UNIVERSITY_PRESETS[0];
+  const [fmt,setFmt]=useState({font:preset0.font,spacing:preset0.spacing});
   const [refQuery,setRefQuery]=useState(initial.meta.topic);
   const [found,setFound]=useState([]); const [searching,setSearching]=useState(false);
   useEffect(()=>{const t=setTimeout(()=>save(r),800);return ()=>clearTimeout(t);},[r]);
@@ -337,6 +372,8 @@ function Editor({r:initial,save,notify}){
       onRemove={i=>setR(x=>({...x,references:x.references.filter((_,j)=>j!==i)}))}/>
     <div className="row"><input value={refQuery} onChange={e=>setRefQuery(e.target.value)} placeholder="ابحث عن مراجع حقيقية..."/>
       <button onClick={searchRefs} disabled={searching}><Icon d={I.search} s={17}/> {searching?'جارٍ البحث...':'بحث Crossref/OpenAlex'}</button></div>
+    <div className="actions">{asjpSearchLinks(r.meta.topic).map(l=>(
+      <a key={l.url} className="btn" href={l.url} target="_blank" rel="noreferrer"><Icon d={I.external} s={15}/> {l.label}</a>))}</div>
     {found.length>0&&<ul className="refs">{found.map((f,i)=>(<li key={i}>
       <RefBadges r={f}/>
       <span>{formatRef(f,r.meta.citationStyle)}</span>
@@ -354,7 +391,13 @@ function Editor({r:initial,save,notify}){
       <button className="primary big" onClick={()=>exportPdf(r,fmt)}><Icon d={I.down}/> تصدير PDF</button>
       <button onClick={()=>setPreview(!preview)}><Icon d={I.eye} s={17}/>{preview?'إخفاء معاينة الصفحات':'معاينة الصفحات والتهميش'}</button>
       <button onClick={()=>{setPreview(true);setTimeout(()=>window.print(),350);}}><Icon d={I.printer} s={17}/> طباعة</button>
+      <button className="primary big" onClick={()=>exportPptx(r)}><Icon d={I.presentation}/> عرض تقديمي PowerPoint</button>
+      <button onClick={()=>{const link=location.origin+location.pathname+'#share='+encodeShare(r);
+        navigator.clipboard?.writeText(link);notify('نُسخ رابط مشاركة البحث — أرسله لأستاذك المشرف');}}><Icon d={I.share} s={17}/> مشاركة البحث برابط</button>
+      <button onClick={async()=>{try{await cloudSaveResearch(deviceId(),r);notify('حُفظ بحثك سحابيًا على حساب جهازك');}
+        catch(e){notify('الحفظ السحابي غير مفعّل بعد — بحوثك محفوظة على جهازك مع نسخة JSON');}}}><Icon d={I.cloud} s={17}/> حفظ سحابي</button>
     </div>
+    <ResearchTools r={r} setR={setR} notify={notify}/>
     {preview&&<PagesPreview r={r}/>}
   </section>);
 }
@@ -456,5 +499,208 @@ function Admin({custom,setCustom,researches,notify}){
     <div className="row"><input value={spec} onChange={e=>setSpec(e.target.value)} placeholder="اسم التخصص"/>
       <button className="primary" onClick={()=>{if(spec.trim()){setCustom(c=>({...c,specialties:[...c.specialties,spec.trim()]}));setSpec('');notify('أُضيف');}}}><Icon d={I.plus} s={16}/> إضافة</button></div>
     <p className="muted">إدارة محلية على هذا الجهاز: الجامعات، التخصصات، ومراقبة جودة المراجع عبر شارات التحقق في كل بحث.</p>
+  </section>);
+}
+
+function VoiceButton({onText,notify}){
+  const [listening,setListening]=useState(false);
+  const start=()=>{
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){notify('المتصفح لا يدعم الإملاء الصوتي — جرّب Chrome');return;}
+    const rec=new SR();rec.lang='ar-DZ';rec.interimResults=false;
+    rec.onresult=e=>{const t=e.results[0][0].transcript;onText(t);notify('سمعتك: '+t);};
+    rec.onend=()=>setListening(false);rec.onerror=()=>{setListening(false);notify('تعذر الإملاء الصوتي');};
+    setListening(true);rec.start();
+  };
+  return <button onClick={start} disabled={listening}><Icon d={I.mic} s={17}/>{listening?'جارٍ الاستماع...':'إملاء صوتي'}</button>;
+}
+function ResearchTools({r,setR,notify}){
+  const [sim,setSim]=useState(null);
+  const [transLang,setTransLang]=useState('fr');const [transOut,setTransOut]=useState('');const [busy,setBusy]=useState('');
+  const [tableText,setTableText]=useState('العنصر,القيمة\nمثال أول,40\nمثال ثان,65\nمثال ثالث,25');
+  const [questions,setQuestions]=useState(()=>load('dzr_survey_q_'+r.id,[
+    {id:'q1',text:'ما مدى رضاك عن الموضوع المدروس؟',type:'scale',options:[]},
+    {id:'q2',text:'هل تستعمل الخدمة المدروسة؟',type:'choice',options:['نعم','لا','أحيانًا']}]));
+  const [responses,setResponses]=useState(()=>load('dzr_survey_r_'+r.id,[]));
+  const [answer,setAnswer]=useState({});
+  useEffect(()=>save('dzr_survey_q_'+r.id,questions),[questions]);
+  useEffect(()=>save('dzr_survey_r_'+r.id,responses),[responses]);
+  const [proof,setProof]=useState(null);
+  const [defense,setDefense]=useState(null);
+  const rows=parseTableData(tableText);const bars=chartBars(rows);
+  const appendToLastMatlab=text=>setR(x=>{const plan=x.plan.map((b,bi)=>bi!==x.plan.length-1?b:
+    {...b,matalib:b.matalib.map((m,mi)=>mi!==b.matalib.length-1?m:{...m,content:m.content+'\n\n'+text})});
+    return {...x,plan};});
+  const translate=async()=>{
+    setBusy('trans');
+    try{
+      const head=transLang==='fr'?'Introduction':'Introduction';
+      const intro=await translateText(r.intro,'ar',transLang);
+      const concl=await translateText(r.conclusion.split('\n')[0],'ar',transLang);
+      setTransOut(head+'\n'+intro+'\n\n'+(transLang==='fr'?'Conclusion':'Conclusion')+'\n'+concl);
+    }catch(e){notify('الترجمة الآلية غير متاحة الآن (إنترنت/خدمة) — العناوين مترجمة في التصدير');}
+    setBusy('');
+  };
+  const proofread=async()=>{
+    const local=proofreadLocal(r.intro);
+    let api=[];
+    try{api=await proofreadApi(r.intro,'ar');}catch(e){}
+    setProof({local,api});
+  };
+  return(<div>
+    <SectionTitle level={3} icon={I.wand} tone="gold">أدوات البحث الذكية</SectionTitle>
+    <div className="actions">
+      <button onClick={()=>setSim(similarityReport(r))}><Icon d={I.search} s={16}/> كشف التشابه والتكرار</button>
+      <button onClick={()=>setDefense(defenseQuestions(r))}><Icon d={I.help} s={16}/> أسئلة المناقشة المتوقعة</button>
+      <button onClick={proofread}><Icon d={I.check} s={16}/> تصحيح لغوي للمقدمة</button>
+      <select value={transLang} onChange={e=>setTransLang(e.target.value)} style={{width:'auto'}}>
+        <option value="fr">ترجمة إلى الفرنسية</option><option value="en">ترجمة إلى الإنجليزية</option></select>
+      <button onClick={translate} disabled={busy==='trans'}><Icon d={I.languages} s={16}/> {busy==='trans'?'جارٍ الترجمة...':'ترجمة المقدمة والخاتمة'}</button>
+    </div>
+    {sim&&<div className="notice"><Icon d={I.info} s={18}/><span>
+      نسبة التشابه الداخلي: <b>{sim.percent}%</b> عبر {sim.paragraphs} فقرة ({sim.totalWords} كلمة).
+      {sim.pairs.length?sim.pairs.slice(0,6).map((p,i)=><div key={i}>تشابه {p.similarity}% بين «{p.a}» و«{p.b}»</div>)
+        :' لا فقرات متكررة بدرجة ملحوظة.'}
+      <div className="muted">فحص داخلي لبحثك فقط، لا يقارن بقواعد بيانات خارجية.</div></span></div>}
+    {proof&&<div className="notice"><Icon d={I.check} s={18}/><span>
+      تصحيح محلي: {proof.local.fixes.length?'طُبقت إصلاحات: '+proof.local.fixes.join('، '):'لا أخطاء شائعة رُصدت محليًا.'}
+      {proof.api.length?proof.api.slice(0,8).map((m,i)=><div key={i}>{m.message} — «{m.context}»{m.replacements.length?' ← '+m.replacements.join(' / '):''}</div>)
+        :' (LanguageTool: لا ملاحظات أو الخدمة غير متاحة)'}
+      <div className="actions"><button onClick={()=>{setR(x=>({...x,intro:proof.local.text}));notify('طُبق التصحيح المحلي على المقدمة');}}>تطبيق التصحيح المحلي</button></div>
+    </span></div>}
+    {transOut&&<Field label="الترجمة (راجعها قبل الاعتماد)"><textarea rows={8} value={transOut} onChange={e=>setTransOut(e.target.value)}/></Field>}
+    {defense&&<ol className="help">{defense.map((d,i)=>(<li key={i}><b>{d.q}</b><div className="muted">{d.a}</div></li>))}</ol>}
+    <SectionTitle level={3} icon={I.chart} tone="teal">جداول ورسوم بيانية</SectionTitle>
+    <p className="muted">اكتب بياناتك سطرًا لكل عنصر (العنوان,القيمة)، وسيظهر الرسم، ويمكن إدراج الجدول في آخر مطلب فيظهر في المعاينة وPDF وWord كجدول حقيقي.</p>
+    <textarea rows={5} value={tableText} onChange={e=>setTableText(e.target.value)}/>
+    <div className="chart">{bars.map((b,i)=>(<div key={i} className="chart-row">
+      <span className="chart-label">{b.label}</span>
+      <span className="chart-bar" style={{width:b.pct+'%'}}></span><b>{b.value}</b></div>))}</div>
+    <div className="actions">
+      <button onClick={()=>{appendToLastMatlab(markdownTable(rows));notify('أُدرج الجدول في آخر مطلب');}}><Icon d={I.table} s={16}/> إدراج الجدول في البحث</button>
+      <button onClick={()=>{appendToLastMatlab('رسم بياني: '+bars.map(b=>`${b.label} (${b.value})`).join('، ')+'\n\n'+markdownTable(rows));notify('أُدرج الرسم والجدول في آخر مطلب');}}><Icon d={I.chart} s={16}/> إدراج الرسم البياني</button>
+    </div>
+    <SectionTitle level={3} icon={I.clipboard} tone="plum">استبيان وتحليل النتائج</SectionTitle>
+    {questions.map((q,qi)=>(<div key={q.id} className="row">
+      <input value={q.text} onChange={e=>setQuestions(questions.map((x,i)=>i===qi?{...x,text:e.target.value}:x))}/>
+      <select value={q.type} style={{width:'auto'}} onChange={e=>setQuestions(questions.map((x,i)=>i===qi?{...x,type:e.target.value}:x))}>
+        <option value="scale">مقياس 1–5</option><option value="choice">اختيار</option></select>
+      {q.type==='choice'&&<input value={(q.options||[]).join('،')} placeholder="خيارات مفصولة بفاصلة"
+        onChange={e=>setQuestions(questions.map((x,i)=>i===qi?{...x,options:e.target.value.split(/[،,]/).map(v=>v.trim()).filter(Boolean)}:x))}/>}
+    </div>))}
+    <div className="actions">
+      <button onClick={()=>setQuestions([...questions,{id:'q'+Date.now(),text:'سؤال جديد',type:'scale',options:[]}])}><Icon d={I.plus} s={15}/> سؤال</button>
+    </div>
+    <div className="form-grid">{questions.map(q=>(<Field key={q.id} label={q.text}>
+      {q.type==='scale'
+        ?<select value={answer[q.id]||''} onChange={e=>setAnswer({...answer,[q.id]:e.target.value})}>
+          <option value="">اختر 1–5</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n}</option>)}</select>
+        :<select value={answer[q.id]||''} onChange={e=>setAnswer({...answer,[q.id]:e.target.value})}>
+          <option value="">اختر</option>{(q.options||[]).map(o=><option key={o}>{o}</option>)}</select>}
+    </Field>))}</div>
+    <div className="actions">
+      <button className="primary" onClick={()=>{setResponses([...responses,{id:'r'+Date.now(),answers:answer}]);setAnswer({});notify('أُضيفت إجابة');}}>
+        <Icon d={I.plus} s={15}/> إضافة إجابة ({responses.length})</button>
+      <label className="btn"><Icon d={I.upload} s={15}/> استيراد إجابات CSV
+        <input type="file" accept=".csv,.txt" hidden onChange={e=>{const f=e.target.files[0];if(!f)return;
+          f.text().then(t=>{const rs=parseSurveyCsv(t,questions);setResponses([...responses,...rs]);notify('استُوردت '+rs.length+' إجابة');});}}/></label>
+      <button onClick={()=>{appendToLastMatlab(surveySummaryText(questions,responses));notify('أُدرج تحليل الاستبيان في آخر مطلب');}}>
+        <Icon d={I.chart} s={15}/> إدراج التحليل في البحث</button>
+    </div>
+    {responses.length>0&&analyzeSurvey(questions,responses).map(q=>(<div key={q.id}>
+      <b>{q.text}</b>{q.type==='scale'&&<span className="muted"> — المتوسط {q.average}/5</span>}
+      <div className="chart">{q.distribution.map((d,i)=>(<div key={i} className="chart-row">
+        <span className="chart-label">{d.label}</span>
+        <span className="chart-bar" style={{width:d.pct+'%'}}></span><b>{d.count} ({d.pct}%)</b></div>))}</div>
+    </div>))}
+    <SectionTitle level={3} icon={I.scale} tone="slate">مقارنة خطتك بخطط الجامعات</SectionTitle>
+    <div className="grid">{comparePlan(r.plan).map(c=>(<div key={c.template.id} className="card static">
+      <IconTile d={I.layers} tone="slate"/><b>{c.template.label}</b>
+      <small>تطابق عدد المباحث: {c.match}%</small>
+      <small>{c.template.mabahith.join(' ← ')}</small></div>))}</div>
+  </div>);
+}
+function Tools({researches,open,notify,themeId,setThemeId,dark,setDark}){
+  const [summary,setSummary]=useState('');const [busy,setBusy]=useState(false);
+  const [cloud,setCloud]=useState(null);
+  const onPdf=async e=>{const f=e.target.files[0];if(!f)return;setBusy(true);
+    try{const {text,pages}=await extractPdfText(f);
+      setSummary(`ملخص ${f.name} (${pages} صفحة):\n`+summarizeText(text,10));
+    }catch(err){notify('تعذر قراءة PDF — قد يكون ممسوحًا ضوئيًا بلا نص');}
+    setBusy(false);};
+  return(<section className="panel"><SectionTitle icon={I.wand} tone="gold">أدوات البحث</SectionTitle>
+    <div className="grid">
+      <div className="card static"><IconTile d={I.graduation} tone="plum"/><b>مذكرة تخرج ليسانس/ماستر</b>
+        <small>اخترها من نوع البحث عند الإنشاء: قالب كامل 40/70 صفحة بمباحث ومطالب.</small></div>
+      <div className="card static"><IconTile d={I.presentation} tone="navy"/><b>عرض تقديمي PowerPoint</b>
+        <small>من محرر أي بحث: شرائح الإشكالية والفرضيات والمباحث والنتائج والمراجع.</small></div>
+      <div className="card static"><IconTile d={I.mic} tone="teal"/><b>بحث صوتي</b>
+        <small>املِ موضوع بحثك بصوتك من شاشة بحث جديد.</small></div>
+      <div className="card static"><IconTile d={I.share} tone="gold"/><b>مشاركة برابط</b>
+        <small>شارك بحثك مع أستاذك المشرف برابط يفتحه مباشرة في المحرر.</small></div>
+    </div>
+    <SectionTitle level={3} icon={I.file} tone="rust">تلخيص PDF</SectionTitle>
+    <label className="btn"><Icon d={I.upload} s={16}/> {busy?'جارٍ قراءة PDF...':'ارفع ملف PDF للتلخيص'}
+      <input type="file" accept="application/pdf" hidden onChange={onPdf}/></label>
+    {summary&&<Field label="الملخص الاستخراجي"><textarea rows={8} value={summary} onChange={e=>setSummary(e.target.value)}/></Field>}
+    <SectionTitle level={3} icon={I.palette} tone="plum">الوضع الليلي والألوان الجامعية</SectionTitle>
+    <div className="actions">
+      <button onClick={()=>setDark(!dark)}><Icon d={dark?I.sun:I.moon} s={16}/>{dark?'الوضع النهاري':'الوضع الليلي'}</button>
+      {THEMES.map(t=>(<button key={t.id} className={themeId===t.id?'primary':''} onClick={()=>setThemeId(t.id)}>
+        <span className="swatch" style={{background:t.accent}}></span>{t.label}</button>))}
+    </div>
+    <SectionTitle level={3} icon={I.cloud} tone="navy">الحفظ السحابي</SectionTitle>
+    <p className="muted">احفظ بحوثك سحابيًا من محرر البحث، واسترجعها هنا برمز جهازك: <b>{deviceId()}</b></p>
+    <div className="actions"><button onClick={async()=>{try{const rows=await cloudLoadResearches(deviceId());
+      setCloud(rows);notify('وُجد '+rows.length+' بحث سحابي');}
+      catch(e){notify('الحفظ السحابي غير مفعّل بعد على الخادم — بحوثك محفوظة على جهازك');}}}>
+      <Icon d={I.cloud} s={16}/> استرجاع بحوثي السحابية</button></div>
+    {cloud&&cloud.map(row=>(<div key={row.id} className="row"><IconTile d={I.file} tone="navy" size="sm"/>
+      <span style={{flex:1}}>{row.title}</span>
+      <button onClick={()=>open(row.data)}>فتح</button></div>))}
+    <SectionTitle level={3} icon={I.book} tone="teal">مراجع ASJP الجزائرية مباشرة</SectionTitle>
+    <div className="actions">{asjpSearchLinks('').map(l=>(
+      <a key={l.url} className="btn" href={l.url} target="_blank" rel="noreferrer"><Icon d={I.external} s={15}/> {l.label}</a>))}</div>
+  </section>);
+}
+function Posts({profile,notify}){
+  const [posts,setPosts]=useState(()=>load('dzr_posts_local',[]));
+  const [cloudOk,setCloudOk]=useState(false);
+  const [title,setTitle]=useState('');const [body,setBody]=useState('');const [category,setCategory]=useState('بحث');
+  useEffect(()=>{cloudPosts().then(rows=>{setPosts(rows);setCloudOk(true);}).catch(()=>setCloudOk(false));},[]);
+  const publish=async()=>{
+    if(!title.trim()||!body.trim()){notify('اكتب عنوان المنشور ونصه');return;}
+    const post={author:profile.name||'طالب جزائري',title:title.trim(),body:body.trim(),category};
+    try{const saved=await cloudPublishPost(post);setPosts([saved[0]||post,...posts]);setCloudOk(true);notify('نُشر منشورك للطلبة');}
+    catch(e){const local={...post,id:'local'+Date.now(),created_at:new Date().toISOString()};
+      const next=[local,...posts];setPosts(next);save('dzr_posts_local',next);
+      notify('المنشورات السحابية غير مفعّلة بعد — حُفظ منشورك على جهازك');}
+    setTitle('');setBody('');
+  };
+  return(<section className="panel"><SectionTitle icon={I.users} tone="teal">منشورات الطلبة</SectionTitle>
+    {!cloudOk&&<div className="notice"><Icon d={I.info} s={18}/><span>المنشورات تظهر حاليًا من جهازك فقط، وستصبح مشتركة بين الطلبة عند تفعيل جدول المنشورات على الخادم.</span></div>}
+    <Field label="عنوان المنشور"><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثال: ملخص بحثي حول التسويق الإلكتروني"/></Field>
+    <Field label="نص المنشور"><textarea rows={4} value={body} onChange={e=>setBody(e.target.value)}/></Field>
+    <div className="row"><select value={category} onChange={e=>setCategory(e.target.value)} style={{width:'auto'}}>
+      <option>بحث</option><option>ملخص</option><option>سؤال</option><option>نصيحة مناقشة</option></select>
+      <button className="primary" onClick={publish}><Icon d={I.share} s={16}/> نشر</button></div>
+    {posts.map(p=>(<div key={p.id} className="card static" style={{marginBottom:10}}>
+      <b>{p.title}</b><small>{p.author} · {p.category} · {p.created_at?new Date(p.created_at).toLocaleDateString('ar-DZ'):''}</small>
+      <p style={{margin:0,lineHeight:1.9}}>{p.body}</p></div>))}
+    {!posts.length&&<p className="muted">لا منشورات بعد — كن أول من ينشر.</p>}
+  </section>);
+}
+function Stats({researches}){
+  const st=statsOf(researches);
+  const cards=[[I.folder,'بحث محفوظ',st.count,'teal'],[I.file,'صفحة تقريبًا',st.pages,'navy'],
+    [I.book,'مرجع حقيقي',st.references,'plum'],[I.footnote,'هامش تهميش',st.footnotes,'gold'],
+    [I.edit,'كلمة مكتوبة',st.words,'rust']];
+  return(<section className="panel"><SectionTitle icon={I.chart} tone="navy">إحصائياتي</SectionTitle>
+    <div className="grid">{cards.map(([ic,label,n,tone])=>(<div key={label} className="card static">
+      <IconTile d={ic} tone={tone} size="lg"/><b style={{fontSize:26}}>{n}</b><small>{label}</small></div>))}</div>
+    {st.bySpecialty.length>0&&<><SectionTitle level={3} icon={I.spec} tone="rust">بحوثي حسب التخصص</SectionTitle>
+    <div className="chart">{st.bySpecialty.map(([k,n])=>(<div key={k} className="chart-row">
+      <span className="chart-label">{k}</span>
+      <span className="chart-bar" style={{width:(n/Math.max(1,st.count)*100)+'%'}}></span><b>{n}</b></div>))}</div></>}
   </section>);
 }

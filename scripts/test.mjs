@@ -191,4 +191,46 @@ ok(sel[0].origin==='dz','Algerian first');
 ok(sel.every(r=>r.checks&&r.checks.length===4),'every selected ref has 4 checks');
 ok(formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson',type:'كتاب'}).includes('إدارة التسويق (Marketing Management)'),'foreign footnote translated with original: '+formatRef({author:'Philip Kotler',title:'Marketing Management',year:2016,publisher:'Pearson',type:'كتاب'}));
 
+
+
+
+
+// v2.0.0 — 20 ميزة
+const F=await import('../src/features.js');
+const {exportPptx}=await import('../src/export.js');
+ok(F.thesisStructure('master').mabahith===4&&F.thesisStructure('licence').mabahith===3,'1 thesis templates licence/master');
+ok(typeof exportPptx==='function','2 pptx export exists');
+const sim=F.similarityReport(r);
+ok(sim.percent>=0&&sim.paragraphs>5,'3 similarity report: '+sim.percent+'% pairs='+sim.pairs.length);
+const rDup={...r,conclusion:r.plan[0].matalib[0].content};
+ok(F.similarityReport(rDup).pairs.length>=1,'3 duplicate paragraph detected');
+ok(F.translateHeadings('fr').intro==='Introduction'&&F.translateHeadings('en').refs==='References','4 translation headings fr/en');
+const rows=F.parseTableData('العنصر,القيمة\nأ,40\nب,80');
+ok(F.chartBars(rows)[1].pct===100&&F.markdownTable(rows).includes('|---|'),'5 table+chart bars');
+const qs=[{id:'q1',text:'رضا',type:'scale',options:[]},{id:'q2',text:'استعمال',type:'choice',options:['نعم','لا']}];
+const resp=[{answers:{q1:5,q2:'نعم'}},{answers:{q1:3,q2:'نعم'}},{answers:{q1:4,q2:'لا'}}];
+const an=F.analyzeSurvey(qs,resp);
+ok(an[0].average===4&&an[1].distribution[0].pct===67,'6 survey analysis avg/pct');
+ok(F.parseSurveyCsv('q1,q2\n5,نعم\n2,لا',qs).length===2,'6 survey CSV import');
+ok(F.surveySummaryText(qs,resp).includes('المتوسط الحسابي'),'6 survey summary text');
+const shared=F.decodeShare(F.encodeShare(r));
+ok(shared.analysis.title===r.analysis.title,'7 share link encode/decode roundtrip');
+ok(F.UNIVERSITY_PRESETS.length>=5,'8 university presets');
+ok(F.THEMES.length>=5,'19 university themes');
+const sum=F.summarizeText(Array.from({length:20},(_,i)=>`جملة علمية رقم ${i} حول التسويق الإلكتروني والذكاء الاصطناعي في الجزائر وأثرهما على المؤسسات.`).join(' '),5);
+ok(sum.split('جملة').length-1<=6,'11 extractive summary');
+ok(typeof F.extractPdfText==='function','11 pdf text extraction (pdfjs)');
+const dq=F.defenseQuestions(r);
+ok(dq.length>=10&&dq.every(x=>x.q&&x.a!==undefined),'12 defense questions: '+dq.length);
+ok(F.comparePlan(r.plan).length===4,'13 plan comparison templates');
+ok(F.asjpSearchLinks('تسويق').every(l=>l.url.includes('asjp')),'14 ASJP direct links');
+ok(F.proofreadLocal('الاشكالية في الجامعه').text.includes('الإشكالية'),'15 proofread local ar');
+ok(typeof F.proofreadApi==='function'&&typeof F.translateText==='function','15/4 LanguageTool + MyMemory APIs wired');
+ok(blocks.some(b=>b.section==='toc'&&b.text==='فهرس المحتويات'),'16 automatic TOC block');
+const tocPage=pages.find(pg=>pg.section==='toc');
+ok(!!tocPage&&!(tocPage.footnotes||[]).length,'16 TOC own page no footnotes');
+ok(pages.filter(pg=>['cover','intro','plan','references','toc'].includes(pg.section)).every(pg=>!(pg.footnotes||[]).length),'toc/intro/plan/refs no footnotes');
+const st=F.statsOf([r,r30]);
+ok(st.count===2&&st.pages===40&&st.references>=14,'20 statistics');
+ok(typeof F.cloudPosts==='function'&&typeof F.cloudSaveResearch==='function','10/18 cloud posts+save wired (dzr tables)');
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
