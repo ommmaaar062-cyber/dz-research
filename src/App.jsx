@@ -95,6 +95,8 @@ export default function App(){
   const [current,setCurrent]=useState(null);
   const [justDone,setJustDone]=useState(false);
   const [toast,setToast]=useState('');
+  const [fbUnlocked,setFbUnlocked]=useState(()=>load('dzr_fb_gate_v1',false));
+  const [fbOpened,setFbOpened]=useState(false);
   const [themeId,setThemeId]=useState(()=>{const t=load('dzr_theme','deepgreen');return t==='plum'?'deepgreen':t;});
   useEffect(()=>{const t=THEMES.find(x=>x.id===themeId)||THEMES[0];
     document.documentElement.style.setProperty('--accent',t.accent);
@@ -114,6 +116,20 @@ export default function App(){
     ['specialties','التخصصات',I.spec,'rust'],['citation','التهميش والتوثيق',I.footnote,'plum'],
     ['posts','منشورات الطلبة',I.users,'teal'],['stats','إحصائياتي',I.chart,'navy'],
     ['help','المساعدة',I.help,'teal'],['account','حسابي',I.user,'slate'],['admin','الإدارة',I.admin,'plum']];
+  if(!fbUnlocked)return(<div className="app fb-gate-app">
+    <main><section className="hero fb-gate">
+      <Logo s={84}/><h1>DZ RESEARCH</h1>
+      <p className="slogan">تابعنا على فيسبوك باش تدخل</p>
+      <p>باش تستعمل تطبيق البحوث، تابع حساب عمر قويدري على فيسبوك أولاً، ثم ارجع هنا واضغط زر الدخول.</p>
+      <div className="fb-gate-actions">
+        <a className="btn fb-btn fb-gate-follow" href={FB_URL} target="_blank" rel="noreferrer" onClick={()=>setFbOpened(true)}><FbIcon s={22}/> تابعنا على فيسبوك</a>
+        <button className="primary big fb-gate-enter" disabled={!fbOpened} onClick={()=>{save('dzr_fb_gate_v1',true);setFbUnlocked(true);}}><Icon d={I.check}/> راني تابعته، دخّلني</button>
+      </div>
+      {!fbOpened&&<p className="fb-gate-hint">اضغط أولاً على زر المتابعة، وبعدها يتفعّل زر الدخول.</p>}
+      <p className="fb-gate-note">ملاحظة بصراحة: التطبيق ما يقدرش يتحقق تقنيًا من المتابعة داخل فيسبوك؛ الدخول يعتمد على تأكيدك، ويتحفظ في هذا الجهاز باش ما يعاودش يطلبها كل مرة.</p>
+    </section></main>
+    <footer>DZ RESEARCH v2.5.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · تم إنجازه من عمر قويدري</footer>
+  </div>);
   return(<div className="app">
     <header className="topbar">
       <button className="brand" onClick={()=>setView('home')}><Logo s={40}/><span><b>DZ RESEARCH</b><small>أنجز بحثك الجامعي باحترافية</small></span></button>
@@ -143,7 +159,7 @@ export default function App(){
       {view==='account'&&<Account profile={profile} setProfile={setProfile} notify={notify}/>}
       {view==='admin'&&<Admin custom={custom} setCustom={setCustom} researches={researches} notify={notify}/>}
     </main>
-    <footer>DZ RESEARCH v2.4.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
+    <footer>DZ RESEARCH v2.5.0 — منصة الذكاء الاصطناعي لإنجاز البحوث الجامعية الجزائرية · مباحث ومطالب فقط، بلا فصول · <a href="https://github.com/ommmaaar062-cyber/dz-research/releases/download/v1.5.0-android/dz-research.apk"><Icon d={I.phone} s={15}/> تحميل تطبيق أندرويد</a> · <a href={FB_URL} target="_blank" rel="noreferrer"><FbIcon s={15}/> تابعنا على فيسبوك</a></footer>
     {toast&&<div className="toast"><Icon d={I.check} s={18}/>{toast}</div>}
   </div>);
 }

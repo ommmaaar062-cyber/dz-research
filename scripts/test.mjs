@@ -326,7 +326,16 @@ ok(appSrc.includes('bottomnav')&&['الرئيسية','إنشاء بحث','بحو
 ok((appSrc.match(/دخول مباشر إلى PDF/g)||[]).length>=3,'v2.4 direct PDF button in done/editor/mine');
 ok((appSrc.match(/تعديل في Word/g)||[]).length>=3&&appSrc.includes('قابل للتعديل بالكامل'),'v2.4 Word edit button + editable note');
 ok(appSrc.includes('moreNav')&&appSrc.includes('كل الأقسام'),'v2.4 all sections reachable from Tools');
-ok(appSrc.includes('v2.4.0'),'v2.4 footer version');
+ok(appSrc.includes('v2.5.0'),'v2.5 footer version');
 ok(typeof exp.exportDocx==='function','v2.4 exportDocx editable DOCX wired');
 
+
+// ---- v2.5.0 بوابة متابعة فيسبوك ----
+ok(appSrc.includes('تابعنا على فيسبوك باش تدخل'),'fb gate title');
+ok(appSrc.includes('راني تابعته، دخّلني'),'fb gate enter button');
+ok(appSrc.includes('dzr_fb_gate_v1'),'fb gate unlock saved locally');
+ok(appSrc.includes('ما يقدرش يتحقق تقنيًا من المتابعة'),'fb gate honest verification note');
+ok(appSrc.includes('61582188165362'),'fb gate Omar facebook id');
+
 console.log(fail?'TESTS FAILED':'ALL TESTS OK'); process.exit(fail?1:0);
+
